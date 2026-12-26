@@ -39,9 +39,10 @@ function newGame(random = Math.random, save = {}) {
 }
 const saveOf = g => ({ coins: g.coins, rides: g.rides, level: g.level, wavesDone: g.wavesDone, tricksDone: g.tricksDone, board: g.board, owned: g.owned, offered: g.offered });
 const standing = g => g.rides >= BELLY_WAVES;
-function say(g, text, coins = 0) {
+// kind says how to show it: wave, trick, level (celebrated), bad or info.
+function say(g, text, coins = 0, kind = "info", detail = "") {
   g.coins += coins;
-  g.events.push({ text, coins });
+  g.events.push({ text, coins, kind, detail });
 }
 function addWave(g, x) {
   const r = g.random(), [small, big] = levelInfo(g.level).mix;
@@ -67,6 +68,10 @@ function step(g, input, dt) {
   if (g.mode === "paddle") stepPaddle(g, input, dt);
   else if (g.mode === "ride") stepRide(g, input, fresh, dt);
   else if (g.mode === "shop") stepShop(g, fresh);
+  else if (g.mode === "brief") {
+    if (fresh.up) g.mode = "paddle";
+    else if (fresh.down) openShop(g, bestBuy(g) || g.board);
+  }
   else {
     // Tumbling under water: the wave carries you back towards the beach.
     g.wash -= dt;
@@ -84,7 +89,7 @@ function moveWaves(g, dt) {
 function stepPaddle(g, input, dt) {
   g.duck = !!input.down;
   if (g.duck) g.d = Math.min(LINEUP, g.d + 1.5 * dt);
-  else if (input.up) g.d = Math.min(LINEUP, g.d + BOARDS[g.board].paddle * dt);
+  else if (input.up || input.auto) g.d = Math.min(LINEUP, g.d + BOARDS[g.board].paddle * dt);
   // Time slows down while you can catch a wave. Before your first ride, the wave waits for you.
   const ready = catchable(g), gap = ready ? ready.x - g.d : 0;
   g.slow = !ready || input.up || g.duck ? 1 : g.rides || g.coins ? 0.55 : gap > 5 ? 0.7 : 0;
@@ -104,7 +109,7 @@ function stepPaddle(g, input, dt) {
 function washAway(g, wave, why) {
   const time = isBroken(wave) ? 1.2 : 2.4;
   Object.assign(g, { mode: "wash", wash: time, washTime: time, drag: (isBroken(wave) ? 5 : 20 + wave.size * 5) / time, duck: false });
-  say(g, why);
+  say(g, why, 0, "bad");
 }
 function surfaceAgain(g) {
   g.mode = "paddle";
@@ -117,7 +122,7 @@ function startRide(g, wave) {
   Object.assign(g, { mode: "ride", wantCatch: 0, slow: 1, size: wave.size, caught: wave.x - g.d, rideTime: 0, phase: 0, air: false, belly: !standing(g),
     y: 0, vy: 0, airTime: 0, glide: 1, gliding: false, glideTime: 0, flip: null, flips: [], grab: false,
     grabTime: 0, wantJump: 0, wantFlip: 0, turn: 0, turnWait: 0 });
-  say(g, `${SIZES[wave.size].name} wave`, SIZES[wave.size].coins);
+  say(g, `${SIZES[wave.size].name} wave caught!`, SIZES[wave.size].coins, "wave", g.belly ? "Hold on and ride it to the end" : "Now jump and do tricks");
 }
 // 1 at the top of the wave, 0 at the bottom. The board carves up and down by itself.
 const carve = phase => 0.5 - 0.5 * Math.cos(phase);
@@ -167,7 +172,7 @@ function land(g) {
   if (g.flip && g.flip.t > safe && g.flip.t < 1 - safe) {
     g.mode = "crash";
     g.wash = g.washTime = 2.6;
-    say(g, "Wipeout");
+    say(g, "Wipeout", 0, "bad", "Finish your flip before you land");
     return;
   }
   if (g.flip && g.flip.t >= 1 - safe) g.flips.push(g.flip.dir);
@@ -182,27 +187,34 @@ function land(g) {
   if (g.glideTime > 0.4) { names.push("Glide"); coins += Math.round(g.glideTime * 6); }
   if (coins) g.tricksDone += n + (g.grabTime > 0.3) + (g.glideTime > 0.4);
   else { names.push("Clean jump"); coins = 3; }
-  say(g, names.join(" + "), coins * (g.size + 1));
+  const goal = levelInfo(g.level).tricks, praise = coins >= 40 ? "Unbelievable! " : coins >= 20 ? "Amazing! " : "";
+  say(g, praise + names.join(" + "), coins * (g.size + 1), "trick", coins <= 3 ? "Flip, grab or glide to make it a trick" : !goal ? "" : g.tricksDone >= goal ? "Trick goal complete!" : `Trick ${g.tricksDone} of ${goal}`);
 }
 
 function finishRide(g) {
   g.rides++;
   g.wavesDone++;
-  say(g, g.rides === BELLY_WAVES ? "Now you can stand up!" : "Rode it to the end", SIZES[g.size].coins);
   const goal = levelInfo(g.level);
+  say(g, "You rode it to the end!", SIZES[g.size].coins, "wave", g.wavesDone >= goal.waves ? "Wave goal complete!" : `Wave ${g.wavesDone} of ${goal.waves}`);
+  if (g.rides === BELLY_WAVES) say(g, "Now you can stand up!", 0, "level", "From now on you can jump and do tricks");
   g.levelUp = g.wavesDone >= goal.waves && g.tricksDone >= goal.tricks;
   if (g.levelUp) {
     g.level++;
     g.wavesDone = g.tricksDone = 0;
-    say(g, `Level ${g.level}`, 20 * (g.level - 1));
+    say(g, `Level ${g.level - 1} complete!`, 20 * (g.level - 1), "level");
   }
   startPaddle(g, 44);
-  // Visit the shop after each level, and the first time you can afford a new board.
+  // Each level starts with its mission. Visit the shop the first time you can afford a new board.
   const next = SHOP_ORDER.filter(i => !g.owned.includes(i) && BOARDS[i].price > BOARDS[g.offered].price && BOARDS[i].price <= g.coins).pop() || 0;
   if (next > 0) g.offered = next;
-  if (g.levelUp || next > 0) openShop(g, next > 0 ? next : g.board);
+  if (g.levelUp) showMission(g);
+  else if (next > 0) openShop(g, next);
 }
+function showMission(g) { g.mode = "brief"; }
+// The best new board you can afford, or 0.
+const bestBuy = g => SHOP_ORDER.filter(i => !g.owned.includes(i) && BOARDS[i].price <= g.coins).pop() || 0;
 function openShop(g, pick = g.board) {
+  g.back = g.mode === "brief" ? "brief" : "paddle";
   g.mode = "shop";
   g.pick = pick;
 }
@@ -219,5 +231,5 @@ function stepShop(g, fresh) {
     g.board = g.pick;
     say(g, `${b.name} ready`);
   }
-  if (fresh.down) g.mode = "paddle";
+  if (fresh.down) g.mode = g.back;
 }

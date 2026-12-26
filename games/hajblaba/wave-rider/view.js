@@ -1,8 +1,8 @@
 // Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
 import * as THREE from "./vendor/three.module.min.js";
-import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=3";
-import { boardImage } from "./boards.js?v=3";
-import { createSurfer } from "./surfer.js?v=3";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=4";
+import { boardImage } from "./boards.js?v=4";
+import { createSurfer } from "./surfer.js?v=4";
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -13,7 +13,7 @@ let game = newGame(Math.random, stored), savedText = "";
 // ---------- Arrow keys (and matching on-screen arrows for phones) ----------
 const NAMES = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 const held = {}, tapped = {};
-function press(k) { held[k] = tapped[k] = true; if (!started) begin(); }
+function press(k) { if (!started) return begin(); held[k] = tapped[k] = true; }
 addEventListener("keydown", e => {
   const k = NAMES[e.key];
   if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -22,12 +22,49 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => { if (NAMES[e.key]) held[NAMES[e.key]] = false; });
 addEventListener("blur", () => { for (const k in held) held[k] = false; });
-for (const b of document.querySelectorAll("#touch button")) {
-  b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(b.dataset.k); });
-  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, () => { held[b.dataset.k] = false; });
+// Touch: one button acts (catch, jump, glide), the other ducks, turns or flips.
+let duckTime = 0;
+function sideAction() {
+  if (game.mode === "paddle") duckTime = 0.5;
+  else if (game.mode === "ride") press("left");
+}
+function hold(b, down, up) {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} down(); });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, up);
   b.addEventListener("contextmenu", e => e.preventDefault());
 }
-function begin() { started = true; $("start").hidden = true; $("hud").hidden = false; startSound(); }
+hold($("main"), () => press("up"), () => { held.up = false; });
+hold($("side"), sideAction, () => { held.left = false; });
+// Anywhere else on the screen: tap or hold is the main button, swipe left or right flips, swipe down ducks or grabs.
+const finger = { id: null, x: 0, y: 0, timer: 0, swiped: false };
+$("view").addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse" || finger.id !== null) return;
+  e.preventDefault();
+  Object.assign(finger, { id: e.pointerId, x: e.clientX, y: e.clientY, swiped: false, timer: setTimeout(() => { finger.timer = 0; press("up"); }, 90) });
+});
+addEventListener("pointermove", e => {
+  if (e.pointerId !== finger.id || finger.swiped) return;
+  const x = e.clientX - finger.x, y = e.clientY - finger.y;
+  if (Math.hypot(x, y) < 34) return;
+  finger.swiped = true; clearTimeout(finger.timer); finger.timer = 0; held.up = false;
+  if (Math.abs(x) > Math.abs(y)) press(x < 0 ? "left" : "right");
+  else if (y > 0) game.mode === "paddle" ? sideAction() : press("down");
+  else press("up");
+});
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, e => {
+  if (e.pointerId !== finger.id) return;
+  if (finger.timer) { clearTimeout(finger.timer); if (t === "pointerup") press("up"); }
+  finger.id = null; finger.timer = 0;
+  for (const k of KEYS) held[k] = false;
+});
+// On a touch screen the surfer paddles out alone, and one tap on Duck lasts until the wave has passed.
+function helpTouch(input, dt) {
+  input.auto = true;
+  if (game.mode !== "paddle") { duckTime = 0; return; }
+  const w = game.waves.find(w => !w.hit && w.x - game.d < 15 && w.x - game.d > -1);
+  if (duckTime > 0) { input.down = true; if (!w) duckTime -= dt; }
+}
+function begin() { started = true; $("start").hidden = true; $("hud").hidden = false; startSound(); showMission(game); }
 $("start").addEventListener("click", begin);
 
 // ---------- Sound: filtered noise makes surf and wind ----------
@@ -54,6 +91,16 @@ function mixSound() {
   audio.surf.setTargetAtTime(on * roar * (game.mode === "wash" || game.mode === "crash" ? 1.7 : 1), t, 0.2);
   audio.hiss.setTargetAtTime(on * (game.duck ? 0 : game.mode === "ride" && !game.air ? 0.05 : 0.012), t, 0.1);
   audio.wind.setTargetAtTime(on * (game.air ? 0.16 : 0.02), t, 0.15);
+}
+// Short happy notes for celebrations: higher and longer for bigger moments.
+function chime(kind) {
+  if (!audio || muted) return;
+  const notes = kind === "level" ? [523, 659, 784, 1047, 1319] : kind === "trick" ? [659, 880, 1175] : [523, 784];
+  notes.forEach((f, i) => {
+    const t = audio.ctx.currentTime + 0.02 + i * 0.085, o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
+    o.type = "triangle"; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    o.connect(g).connect(audio.ctx.destination); o.start(t); o.stop(t + 0.55);
+  });
 }
 $("mute").addEventListener("click", () => { muted = !muted; $("mute").textContent = muted ? "Sound off" : "Sound on"; $("mute").blur(); });
 
@@ -208,19 +255,51 @@ if (touch) {
   // Sound on iPad may only start or resume after a tap.
   document.addEventListener("touchend", () => { if (audio && audio.ctx.state !== "running") audio.ctx.resume(); });
 }
-// The touch buttons say what they do at each moment.
+// The two buttons say what they do at each moment.
 function labels() {
-  const g = game, ride = g.mode === "ride";
-  put("upWord", !ride ? (g.d >= LINEUP ? "Catch" : "Paddle") : g.belly ? "" : g.air ? "Glide" : "Jump");
-  put("downWord", ride ? (g.air ? "Grab" : "") : "Duck");
-  put("leftWord", !ride ? "" : g.air ? "Flip" : "Turn"); put("rightWord", !ride ? "" : g.air ? "Flip" : "Turn");
-  $("touch").hidden = !started || g.mode === "shop";
+  const g = game, ride = g.mode === "ride", out = g.mode === "paddle";
+  $("touch").hidden = !started || !(ride || out);
+  put("main", ride ? (g.air ? "Glide" : "Jump") : "Catch"); $("main").hidden = ride ? g.belly : g.d < LINEUP;
+  put("side", ride ? (g.air ? "Flip" : "Turn") : "Duck");
+  document.body.classList.toggle("duckNow", out && g.d < LINEUP && !g.duck && whiteWater(g));
 }
 const ARROW = { up: "↑", down: "↓", left: "←", right: "→" };
-let shown = "", toastTime = 0;
+let shown = "", queue = [], bannerTime = 0;
+// On iPad and phones the words match the buttons.
+function touchPrompt(g) {
+  if (g.mode === "crash" || g.mode === "wash") return [];
+  if (g.mode === "paddle") {
+    if (g.d < LINEUP) return [g.duck ? "Under you go" : whiteWater(g) ? "Tap Duck now!" : "Paddling out. Get ready to duck"];
+    return [catchable(g) ? "Tap Catch now!" : "When the wave reaches the green, tap Catch"];
+  }
+  if (g.belly) return ["Enjoy the ride! Tap Turn for extra coins"];
+  return [g.air ? "Tap Flip, or hold Glide" : "Tap Jump"];
+}
+const whiteWater = g => g.waves.some(w => isBroken(w) && !w.hit && w.x - g.d < 14);
+// Celebrations drop in at the top, one after another.
+function celebrate(e) {
+  const good = e.coins > 0 || e.kind === "level";
+  $("banner").className = e.kind;
+  put("bannerText", e.text); put("bannerCoins", e.coins ? `+${e.coins}` : ""); put("bannerDetail", e.detail);
+  $("banner").getAnimations().forEach(a => a.cancel());
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm) $("banner").animate([{ transform: "translate(-50%,-60px) scale(.8)" }, { transform: "translate(-50%,6px) scale(1.05)", offset: 0.6 }, { transform: "translate(-50%,0) scale(1)" }], { duration: 420, easing: "ease-out" });
+  if (!good || e.kind === "info") return;
+  chime(e.kind);
+  if (calm) return;
+  const count = e.kind === "level" ? 46 : 12 + Math.min(18, e.coins / 3), box = $("banner").getBoundingClientRect();
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement("i"), x = rand(1) * (e.kind === "level" ? 420 : 240), y = 60 + Math.random() * 230;
+    s.className = "bit" + (e.kind === "level" && i % 2 ? " ribbon" : ""); s.style.left = `${box.left + box.width / 2 + rand(box.width / 2)}px`; s.style.top = `${box.top + box.height / 2}px`;
+    if (e.kind === "level" && i % 2) s.style.background = ["#35d07f", "#ff7d6b", "#69c8ff", "#fff"][i % 4 + (i % 8 > 3 ? 0 : 0)] || "#fff";
+    document.body.append(s);
+    s.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${x * 0.7}px,${-40 - Math.random() * 40}px) rotate(200deg)`, opacity: 1, offset: 0.35 }, { transform: `translate(${x}px,${y}px) rotate(620deg)`, opacity: 0 }], { duration: 1100 + Math.random() * 600, easing: "cubic-bezier(.2,.6,.5,1)" }).onfinish = () => s.remove();
+  }
+}
 function prompt() {
   const g = game;
-  if (g.mode === "shop") return [];
+  if (g.mode === "shop" || g.mode === "brief") return [];
+  if (touch) return touchPrompt(g);
   if (g.mode === "crash") return ["Wipeout! You keep your coins"];
   if (g.mode === "wash") return ["Washed back towards the beach"];
   if (g.mode === "paddle") {
@@ -262,13 +341,30 @@ function hud(dt) {
   document.body.classList.toggle("now", !!catchable(game));
   put("coins", String(game.coins)); const goal = levelInfo(game.level);
   put("level", `Level ${game.level}: ${goal.name}`);
-  put("goal", `Waves ${Math.min(game.wavesDone, goal.waves)}/${goal.waves}` + (goal.tricks ? `, tricks ${Math.min(game.tricksDone, goal.tricks)}/${goal.tricks}` : ""));
+  for (const [id, words, done, need] of [["goalWaves", "Ride waves to the end", game.wavesDone, goal.waves], ["goalTricks", "Land tricks", game.tricksDone, goal.tricks]]) {
+    put(id, `${done >= need ? "✓ " : ""}${words}: ${Math.min(done, need)} of ${need}`);
+    $(id).classList.toggle("done", done >= need); $(id).hidden = !need;
+  }
+  const brief = game.mode === "brief";
+  if ($("brief").hidden === brief) $("brief").hidden = !brief;
+  if (brief) {
+    put("briefLevel", `Level ${game.level}`); put("briefName", goal.name);
+    put("briefWaves", `Catch ${goal.waves} waves and ride each one to the end`);
+    $("briefTricksRow").hidden = !goal.tricks;
+    put("briefTricks", `Land ${goal.tricks} tricks: flip, grab or glide after a jump`);
+    put("briefPrize", `Finish both to win ${20 * game.level} coins and reach level ${game.level + 1}`.replace("both", goal.tricks ? "both" : "this"));
+    put("briefShop", bestBuy(game) ? "New board available" : "Board shop");
+  }
   const riding = game.mode === "ride";
   put("barName", riding ? "Wave left" : "Paddle out");
   $("bar").style.transform = `scaleX(${riding ? clamp(1 - game.rideTime / (game.belly ? 9 : SIZES[game.size].time)) : clamp(game.d / LINEUP)})`;
-  for (const e of game.events.splice(0)) { put("toastText", e.text); put("toastCoins", e.coins ? `+${e.coins}` : ""); toastTime = 1.8; }
-  toastTime -= dt;
-  $("toast").style.opacity = clamp(toastTime * 3);
+  for (const e of game.events.splice(0)) queue.push(e);
+  // The shop has the screen to itself; celebrations wait until it closes.
+  const shopping = game.mode === "shop";
+  if (!shopping) bannerTime -= dt;
+  // Small news never holds up a celebration.
+  if (!shopping && queue.length && (bannerTime <= 0 || (queue.length > 1 && bannerTime < 1.1))) { const e = queue.shift(); celebrate(e); bannerTime = e.kind === "level" ? 2.8 : e.kind === "info" ? 1.4 : 2.2; }
+  $("banner").style.opacity = shopping ? 0 : clamp(bannerTime * 4);
   const text = JSON.stringify(saveOf(game));
   if (started && text !== savedText) { savedText = text; try { localStorage.setItem("wave-rider-save", text); } catch {} }
   drawShop();
@@ -281,7 +377,7 @@ function drawShop() {
   if (key === shopKey) return;
   shopKey = key; $("shop").hidden = !open;
   if (!open) return;
-  $("shopTitle").textContent = game.levelUp ? `Level ${game.level}: ${levelInfo(game.level).name}` : "Board shop";
+  $("shopTitle").textContent = "Board shop";
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   $("boards").replaceChildren(...SHOP_ORDER.map(i => {
     const b = BOARDS[i], owned = game.owned.includes(i), card = make("button", "card" + (i === game.pick ? " picked" : ""));
@@ -295,23 +391,26 @@ function drawShop() {
   const have = game.owned.includes(game.pick), short = BOARDS[game.pick].price - game.coins;
   $("buy").textContent = game.pick === game.board ? "You're using this board" : have ? "Use this board" : short > 0 ? `${short} more coins needed` : "Buy this board";
 }
-$("openShop").addEventListener("click", () => { $("openShop").blur(); if (!started) begin(); if (game.mode === "paddle") { game.levelUp = false; openShop(game); } });
+$("briefStart").addEventListener("click", () => { $("briefStart").blur(); press("up"); held.up = false; });
+$("briefShop").addEventListener("click", () => { $("briefShop").blur(); press("down"); held.down = false; });
+$("openShop").addEventListener("click", () => { $("openShop").blur(); if (!started) begin(); if (game.mode === "paddle" || game.mode === "brief") { game.levelUp = false; openShop(game); } });
 $("buy").addEventListener("click", () => { $("buy").blur(); press("up"); held.up = false; });
 $("go").addEventListener("click", () => { press("down"); held.down = false; });
 
 let bank = 0;
-function advance(dt) {
+function advance(dt, draw = true) {
   if (started) {
     bank += dt;
     while (bank >= 1 / 120) {
       const input = {};
       for (const k of KEYS) { input[k] = !!(held[k] || tapped[k]); tapped[k] = false; }
+      if (touch) helpTouch(input, 1 / 120);
       step(game, input, 1 / 120);
       bank -= 1 / 120;
     }
   }
   animate(dt); hud(dt); if (touch) labels(); mixSound();
-  renderer.render(scene, camera);
+  if (draw) renderer.render(scene, camera);
 }
 let last = performance.now(), running = true;
 function loop(now) {

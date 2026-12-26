@@ -1,6 +1,6 @@
 // Builds a smooth human figure and board, and bends the figure into surfing poses.
 import * as THREE from "./vendor/three.module.min.js";
-import { buildBoard } from "./boards.js?v=3";
+import { buildBoard } from "./boards.js?v=4";
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // The figure comes from the MakeHuman project's public domain (CC0) model, packed into surfer.bin.

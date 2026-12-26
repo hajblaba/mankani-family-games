@@ -18,11 +18,21 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 .top{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 28px}
 .big{font-size:44px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
 .small{font-size:15px;opacity:.9}
-.top>*{flex:1}.right{display:flex;flex-direction:column;align-items:flex-end}.mid{text-align:center;font-weight:600;font-size:19px}.mid .small{font-weight:500}
+.top>*{flex:1}.top>.mid{flex:2.4}.right{display:flex;flex-direction:column;align-items:flex-end}.mid{text-align:center;font-weight:600;font-size:19px}.mid .small{font-weight:500}
 .track{width:170px;height:4px;margin-top:8px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden}
 #bar{height:100%;background:#fff;transform-origin:left}
-#toast{position:absolute;top:17%;width:100%;text-align:center;font-size:clamp(24px,3.6vw,40px);font-weight:600;opacity:0}
-#toastCoins{color:#ffcf70;margin-left:.35em}
+#banner{position:fixed;z-index:4;pointer-events:none;top:94px;left:50%;transform:translateX(-50%);opacity:0;max-width:92vw;width:max-content;padding:14px 30px;border-radius:14px;background:rgba(6,24,35,.78);text-align:center;font-size:clamp(23px,3.4vw,38px);font-weight:600;line-height:1.2;text-shadow:none}
+#banner.trick,#banner.level{background:#ffcf70;color:#2b1c00}#banner.wave{background:#35d07f;color:#06281a}#banner.bad{background:rgba(130,34,26,.88)}
+#bannerCoins:not(:empty){margin-left:.45em}#bannerDetail{font-size:clamp(16px,1.9vw,20px);font-weight:500}#bannerDetail:empty{display:none}
+.bit{position:fixed;width:18px;height:18px;border-radius:50%;background:#ffcf4d;border:3px solid #d8941f;pointer-events:none;z-index:3}.bit.ribbon{width:9px;height:20px;border:0;border-radius:2px}
+.goals{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:6px;font-size:15px;text-shadow:none}
+.goals span{padding:4px 11px;border-radius:7px;background:rgba(6,24,35,.6);white-space:nowrap}.goals .done{background:#35d07f;color:#06281a}
+#brief{position:fixed;inset:0;display:grid;place-items:center;padding:190px 20px 20px;overflow:auto;background:rgba(5,22,32,.45)}
+.mission{width:min(560px,100%);padding:30px 34px;border-radius:16px;background:rgba(6,26,38,.93)}
+#briefLevel{color:#ffcf70;font-weight:600;font-size:20px}.mission h2{margin:0 0 18px;font-size:clamp(34px,5vw,50px);font-weight:600;line-height:1.05}.mission p{margin:0 0 8px;opacity:.95}
+.mission ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:12px;font-size:21px;font-weight:600}.mission li{display:block;padding-left:36px;position:relative}
+.mission li::before{content:"";position:absolute;left:0;top:3px;width:18px;height:18px;border:2px solid #35d07f;border-radius:5px}
+.mission .actions{justify-content:flex-start;margin-top:20px}
 #prompt{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 20px;max-width:94vw;border-radius:10px;background:rgba(6,24,35,.66);font-size:20px;font-weight:600;text-shadow:none}
 #catch{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);width:min(620px,88vw);text-align:center;font-weight:600}
 .lane{position:relative;height:46px;margin-top:8px;border-radius:10px;background:rgba(6,24,35,.62);overflow:hidden;text-shadow:none}
@@ -45,20 +55,19 @@ kbd{display:inline-grid;place-items:center;min-width:36px;height:36px;border-rad
 .price{color:#ffcf70;margin-bottom:6px}.stat{display:flex;justify-content:space-between;align-items:center;font-size:14px}
 .stat i{width:52%;height:5px;border-radius:3px;background:linear-gradient(#fff,#fff) no-repeat rgba(255,255,255,.2);background-size:calc(var(--v)*100%) 100%}
 .actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-weight:600}
-#go,#buy{font:inherit;color:#fff;background:none;border:0;cursor:pointer;padding:0 6px}.touch #go,.touch #buy{background:#fff;color:#0b2433;border-radius:10px;padding:14px 24px;font-size:19px}.touch #buy{background:#ffcf70}
+#go,#buy,#briefStart,#briefShop{font:inherit;color:#fff;background:none;border:0;cursor:pointer;padding:0 6px}.touch #go,.touch #buy,.touch #briefStart,.touch #briefShop{background:#fff;color:#0b2433;border-radius:10px;padding:14px 24px;font-size:19px}.touch #buy,.touch #briefStart{background:#ffcf70}
 #links{position:fixed;right:28px;top:96px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 #links a,#links button{font:inherit;font-size:15px;color:#fff;background:none;border:0;padding:4px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-shadow:0 1px 10px rgba(4,18,28,.9)}
 #touch{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 max(22px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom));pointer-events:none}
-#touch div{display:flex;gap:10px}
-#touch button{pointer-events:auto;touch-action:none;width:clamp(66px,11vmin,104px);height:clamp(66px,11vmin,104px);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(6,24,35,.5);color:#fff;font-size:clamp(26px,4.4vmin,40px)}
-#touch small{font-size:clamp(12px,1.9vmin,17px);font-weight:600;margin-top:4px}#touch small:empty{display:none}
-#touch .main{width:clamp(80px,14vmin,132px);height:clamp(80px,14vmin,132px);background:rgba(255,255,255,.9);color:#0b2433}
-#touch button:active{background:#ffcf70;color:#0b2433}.now #touch .main{background:#35d07f;box-shadow:0 0 0 10px rgba(53,208,127,.35)}
-.touch .keysOnly,body:not(.touch) .touchOnly{display:none}
-.touch #catch{bottom:calc(20vmin + 92px)}.touch #prompt{bottom:calc(20vmin + 6px);width:max-content}.touch #links a,.touch #links button{padding:9px 0;font-size:17px}
+#touch button{pointer-events:auto;touch-action:none;width:clamp(96px,19vmin,168px);height:clamp(96px,19vmin,168px);border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(6,24,35,.55);color:#fff;font:600 clamp(20px,3.6vmin,30px)/1 "Avenir Next",Avenir,system-ui,sans-serif}
+#main{margin-left:auto}#touch #main{background:rgba(255,255,255,.92);color:#0b2433}
+#touch button:active{background:#ffcf70;color:#0b2433}.now #touch #main,.duckNow #touch #side{background:#35d07f;color:#06281a;animation:pulse .7s infinite alternate}
+@keyframes pulse{from{box-shadow:0 0 0 4px rgba(53,208,127,.45)}to{box-shadow:0 0 0 20px rgba(53,208,127,.12)}}
+.touch .keysOnly,body:not(.touch) .touchOnly{display:none!important}
+.touch #catch{bottom:calc(23vmin + 100px)}.touch #prompt{bottom:calc(23vmin + 14px);width:max-content}.touch #links a,.touch #links button{padding:9px 0;font-size:17px}
 @media(min-width:900px) and (orientation:landscape){.touch #prompt{bottom:32px;max-width:44vw}.touch #catch{bottom:126px;width:min(560px,44vw)}}
 #loading{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#0b1c26}
-@media(max-width:600px){.card{flex-basis:150px}.mid{font-size:15px}.top{padding:16px}.big{font-size:34px}.track{width:110px}#shop{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(5,22,32,.82);overflow:auto}
+@media(max-width:600px){.card{flex-basis:150px}.mid{font-size:15px}.goals{font-size:12px}#banner{top:150px}.top{padding:16px}.big{font-size:34px}.track{width:110px}#shop{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(5,22,32,.82);overflow:auto}
 #shop h2{font-size:clamp(28px,4vw,46px);font-weight:600;margin:0}#shop p{margin:0 0 8px;opacity:.9;text-align:center}
 #boards{display:flex;gap:14px;max-width:min(1100px,100%);overflow-x:auto;padding:4px;touch-action:pan-x;-webkit-overflow-scrolling:touch}
 .card{flex:0 0 178px;font:inherit;color:#fff;text-align:left;background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:3px;cursor:pointer}
@@ -66,7 +75,7 @@ kbd{display:inline-grid;place-items:center;min-width:36px;height:36px;border-rad
 .price{color:#ffcf70;margin-bottom:6px}.stat{display:flex;justify-content:space-between;align-items:center;font-size:14px}
 .stat i{width:52%;height:5px;border-radius:3px;background:linear-gradient(#fff,#fff) no-repeat rgba(255,255,255,.2);background-size:calc(var(--v)*100%) 100%}
 .actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-weight:600}
-#go,#buy{font:inherit;color:#fff;background:none;border:0;cursor:pointer;padding:0 6px}.touch #go,.touch #buy{background:#fff;color:#0b2433;border-radius:10px;padding:14px 24px;font-size:19px}.touch #buy{background:#ffcf70}
+#go,#buy,#briefStart,#briefShop{font:inherit;color:#fff;background:none;border:0;cursor:pointer;padding:0 6px}.touch #go,.touch #buy,.touch #briefStart,.touch #briefShop{background:#fff;color:#0b2433;border-radius:10px;padding:14px 24px;font-size:19px}.touch #buy,.touch #briefStart{background:#ffcf70}
 #links{right:16px;top:78px}}
 </style>
 </head>
@@ -74,29 +83,38 @@ kbd{display:inline-grid;place-items:center;min-width:36px;height:36px;border-rad
 <canvas id="view" aria-label="Wave Rider surfing game"></canvas>
 <div id="under"></div>
 <div id="fade"></div>
-<div id="touch" hidden>
-  <div><button data-k="left">←<small id="leftWord"></small></button><button data-k="right">→<small id="rightWord"></small></button></div>
-  <div><button data-k="down">↓<small id="downWord"></small></button><button data-k="up" class="main">↑<small id="upWord"></small></button></div>
-</div>
+<div id="touch" hidden><button id="side">Duck</button><button id="main">Catch</button></div>
 <div id="hud" hidden>
   <div class="top">
     <div><div class="big" id="coins">0</div><div class="small">coins</div></div>
-    <div class="mid"><div id="level"></div><div class="small" id="goal"></div></div>
+    <div class="mid"><div id="level"></div><div class="goals"><span id="goalWaves"></span><span id="goalTricks"></span></div></div>
     <div class="right"><div class="small" id="barName">Paddle out</div><div class="track"><div id="bar"></div></div></div>
   </div>
-  <div id="toast" role="status"><span id="toastText"></span><span id="toastCoins"></span></div>
-  <div id="catch" hidden><div id="catchName"></div><div class="lane"><div class="zone">Press ↑ here</div><div id="wave"><svg viewBox="0 0 48 34" aria-hidden="true"><path d="M2 32C10 30 12 8 28 4c10-2 16 5 16 12-4-5-11-5-13 0-2 6 4 14 15 16z" fill="#fff"/></svg></div></div></div>
+  <div id="catch" hidden><div id="catchName"></div><div class="lane"><div class="zone"><span class="keysOnly">Press ↑ here</span><span class="touchOnly">Catch here</span></div><div id="wave"><svg viewBox="0 0 48 34" aria-hidden="true"><path d="M2 32C10 30 12 8 28 4c10-2 16 5 16 12-4-5-11-5-13 0-2 6 4 14 15 16z" fill="#fff"/></svg></div></div></div>
   <div id="prompt"></div>
 </div>
 <div id="start">
   <h1>Wave Rider</h1>
   <ol>
-    <li><kbd>↑</kbd><span>Hold to paddle out. Press again to catch a wave</span></li>
-    <li><kbd>↓</kbd><span>Hold to duck under white water</span></li>
-    <li><kbd>↑</kbd><span>On a wave: press to jump, keep holding to glide</span></li>
-    <li><span class="keys"><kbd>←</kbd><kbd>→</kbd></span><span>In the air: flip</span></li>
+    <li class="touchOnly"><span>Tap <b>Duck</b> to go under white water</span></li>
+    <li class="touchOnly"><span>Tap <b>Catch</b> when the wave is in the green</span></li>
+    <li class="touchOnly"><span>Tap <b>Jump</b>, then <b>Flip</b> in the air</span></li>
+    <li class="keysOnly"><kbd>↑</kbd><span>Hold to paddle out. Press again to catch a wave</span></li>
+    <li class="keysOnly"><kbd>↓</kbd><span>Hold to duck under white water</span></li>
+    <li class="keysOnly"><kbd>↑</kbd><span>On a wave: press to jump, keep holding to glide</span></li>
+    <li class="keysOnly"><span class="keys"><kbd>←</kbd><kbd>→</kbd></span><span>In the air: flip</span></li>
   </ol>
   <p><span class="keysOnly">Press any arrow key to start</span><span class="touchOnly">Tap to start</span></p>
+</div>
+<div id="brief" hidden>
+  <div class="mission">
+    <div id="briefLevel"></div>
+    <h2 id="briefName"></h2>
+    <p>Your goals</p>
+    <ul><li id="briefWaves"></li><li id="briefTricksRow"><span id="briefTricks"></span></li></ul>
+    <p id="briefPrize"></p>
+    <div class="actions"><kbd class="keysOnly">↑</kbd><button id="briefStart">Start surfing</button><kbd class="keysOnly">↓</kbd><button id="briefShop"></button></div>
+  </div>
 </div>
 <div id="shop" hidden>
   <h2 id="shopTitle"></h2>
@@ -104,12 +122,13 @@ kbd{display:inline-grid;place-items:center;min-width:36px;height:36px;border-rad
   <div id="boards"></div>
   <div class="actions"><span class="keys keysOnly"><kbd>←</kbd><kbd>→</kbd></span><span class="keysOnly">Choose</span><kbd class="keysOnly">↑</kbd><button id="buy"></button><kbd class="keysOnly">↓</kbd><button id="go">Go surfing</button></div>
 </div>
+<div id="banner" role="status"><div><span id="bannerText"></span><span id="bannerCoins"></span></div><div id="bannerDetail"></div></div>
 <div id="links"><a href="../../../">All games</a><button id="openShop">Board shop</button><button id="mute">Sound on</button></div>
 <div id="loading">Loading the ocean…</div>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 <script>
 addEventListener("error", () => { const l = document.getElementById("loading"); if (!l.hidden) l.textContent = "This game needs 3D graphics (WebGL). Try an up-to-date Safari or Chrome."; });
 </script>
-<script type="module" src="view.js?v=3"></script>
+<script type="module" src="view.js?v=4"></script>
 </body>
 </html>
