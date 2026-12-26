@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave Rider</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#12324a;color:#fff6e3;font:17px/1.45 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+main{width:min(100%,1100px,calc((100vh - 150px)*1.8));min-width:min(100%,340px);margin:auto;padding:12px}
+nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+h1{font-size:1.3rem;margin:0}
+a{color:#ffd166}
+canvas{display:block;width:100%;aspect-ratio:9/5;border-radius:14px;touch-action:none}
+#pad{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
+#pad div{display:flex;gap:8px}
+button{font:inherit;font-weight:700;color:#12324a;background:#ffd166;border:0;border-radius:12px;min-width:56px;min-height:52px;padding:0 14px;touch-action:none;user-select:none;-webkit-user-select:none}
+button:active{background:#ff8c5a}
+#help{color:#bcd3df;margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+<nav><h1>Wave Rider</h1><a href="../../../">All games</a></nav>
+<canvas id="c" aria-label="Wave Rider surfing game"></canvas>
+<div id="pad">
+  <div><button data-k="left" aria-label="Left">◀</button><button data-k="down">Duck</button><button data-k="right" aria-label="Right">▶</button></div>
+  <button data-k="jump">Catch / Jump</button>
+</div>
+<p id="help">Keyboard: arrow keys to paddle, duck and flip. Space to catch a wave and jump. Hold Space in the air to glide.</p>
+</main>
+<script src="game.js"></script>
+<script>
+const W = 900, H = 500, canvas = document.getElementById("c"), c = canvas.getContext("2d");
+let game = newGame(), started = false, popups = [];
+let bank = 0, best = 0; // bank: unused frame time
+try { best = +localStorage.getItem("wave-rider-best") || 0; } catch {}
+
+// ---------- Input ----------
+const input = { left: false, right: false, down: false, jump: false, jumpPressed: false };
+const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowDown: "down", Space: "jump", ArrowUp: "jump" };
+function press(k, on) {
+  if (on && k === "jump" && !input.jump) { if (started) input.jumpPressed = true; }
+  if (on) started = true;
+  input[k] = on;
+}
+function release() { for (const k in input) input[k] = false; }
+addEventListener("keydown", e => {
+  const k = KEYS[e.code];
+  if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  if (!e.repeat) press(k, true);
+});
+addEventListener("keyup", e => { if (KEYS[e.code]) { e.preventDefault(); letGo(KEYS[e.code]); } });
+function letGo(k) { input[k] = false; }
+addEventListener("blur", release);
+for (const b of document.querySelectorAll("button")) {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.k, true); });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, () => letGo(b.dataset.k));
+  b.addEventListener("contextmenu", e => e.preventDefault());
+}
+
+// ---------- Drawing ----------
+function sky() {
+  const g = c.createLinearGradient(0, 0, 0, 330);
+  g.addColorStop(0, "#35608f"); g.addColorStop(0.55, "#f08a6c"); g.addColorStop(1, "#ffd08a");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = "#fff0c2"; c.beginPath(); c.arc(660, 215, 52, 0, 7); c.fill();
+}
+function water(heightAt, base, color, foam) {
+  c.beginPath(); c.moveTo(0, H);
+  for (let x = 0; x <= W; x += 6) c.lineTo(x, base - heightAt(x));
+  c.lineTo(W, H); c.closePath(); c.fillStyle = color; c.fill();
+  if (foam) {
+    c.beginPath();
+    for (let x = 0; x <= W; x += 6) c.lineTo(x, base - heightAt(x));
+    c.strokeStyle = foam; c.lineWidth = 4; c.stroke();
+  }
+}
+function limb(points, width, color) {
+  c.beginPath(); points.forEach(p => c.lineTo(p[0], p[1]));
+  c.lineWidth = width; c.lineCap = c.lineJoin = "round"; c.strokeStyle = color; c.stroke();
+}
+function surfer(x, y, angle, pose) {
+  c.save(); c.translate(x, y); c.rotate(-angle);
+  const skin = "#a8653f", suit = "#1b2a49", t = game.time;
+  c.fillStyle = "#ffd166"; c.beginPath(); c.ellipse(0, -4, 44, 6, 0, 0, 7); c.fill();
+  c.fillStyle = "#e4572e"; c.fillRect(-10, -9, 7, 10);
+  if (pose === "paddle" || pose === "duck") {
+    const a = pose === "paddle" ? t * 7 : 0.6;
+    limb([[-32, -12], [-6, -13], [14, -17]], 10, suit);
+    limb([[12, -16], [12 + Math.cos(a) * 20, -13 + Math.sin(a) * 13]], 6, skin);
+    c.fillStyle = skin; c.beginPath(); c.arc(25, -23, 8, 0, 7); c.fill();
+    c.fillStyle = "#2b1a12"; c.beginPath(); c.arc(23, -26, 8, 2.6, 6); c.fill();
+  } else {
+    limb([[-17, -9], [-13, -22], [-2, -31]], 8, suit);
+    limb([[17, -9], [12, -23], [-2, -31]], 8, suit);
+    limb([[-2, -31], [4, -52]], 12, suit);
+    const up = pose === "glide";
+    limb([[4, -51], up ? [-10, -78] : [-20, -50]], 6, skin);
+    limb([[4, -51], up ? [20, -78] : [27, -45]], 6, skin);
+    c.fillStyle = skin; c.beginPath(); c.arc(7, -65, 9, 0, 7); c.fill();
+    c.fillStyle = "#2b1a12"; c.beginPath(); c.arc(5, -68, 9, 2.4, 6); c.fill();
+    if (up) {
+      c.fillStyle = "#e4572e"; c.beginPath(); c.moveTo(-58, -78); c.quadraticCurveTo(5, -128, 68, -78);
+      c.quadraticCurveTo(5, -98, -58, -78); c.fill();
+    }
+  }
+  c.restore();
+}
+function text(s, x, y, size, color = "#fff", align = "center") {
+  c.font = `800 ${size}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`;
+  c.textAlign = align; c.lineWidth = size / 5; c.lineJoin = "round"; c.strokeStyle = "rgba(18,40,62,.75)";
+  c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y);
+}
+function meter(label, value, x, y, color) {
+  text(label, x, y + 11, 15, "#fff", "left");
+  c.fillStyle = "rgba(18,40,62,.6)"; c.beginPath(); c.roundRect(x + 62, y, 120, 12, 6); c.fill();
+  if (value > 0.03) { c.fillStyle = color; c.beginPath(); c.roundRect(x + 62, y, 120 * Math.min(1, value), 12, 6); c.fill(); }
+}
+function drawPaddle() {
+  const cam = Math.max(0, game.px - 330), base = 335;
+  water(x => 24 + 5 * Math.sin((x + cam * 0.3) * 0.02 + game.time), base, "#2f7f94");
+  water(x => paddleHeight(game, x + cam) + 3 * Math.sin((x + cam) * 0.04 + game.time * 2), base, "#17627d", "#8fd3d6");
+  for (const w of game.waves) {
+    const x = w.x - cam, top = base - paddleHeight(game, w.x);
+    if (x < -100 || x > W + 100) continue;
+    if (isBroken(w)) {
+      c.fillStyle = "#f4fbfb";
+      for (let i = -3; i <= 3; i++) {
+        c.beginPath(); c.arc(x + i * 17, top + 7 + Math.abs(i) * 7 + 3 * Math.sin(game.time * 9 + i), 14 + w.size * 4, 0, 7); c.fill();
+      }
+    } else text(`${SIZES[w.size].name} +${SIZES[w.size].coins}`, x, top - (Math.abs(w.x - game.px) < 110 ? 70 : 18), 19, ["#fff", "#ffd166", "#ff9d7a"][w.size]);
+  }
+  if (cam < 240) {
+    c.fillStyle = "#f0cf94"; c.beginPath(); c.moveTo(-cam, H); c.lineTo(-cam, 300); c.quadraticCurveTo(80 - cam, 315, 210 - cam, H); c.fill();
+    limb([[45 - cam, 310], [52 - cam, 250], [68 - cam, 195]], 11, "#7a4b2c");
+    for (const [dx, dy] of [[-50, 12], [-38, -22], [5, -38], [44, -20], [52, 14]]) limb([[68 - cam, 195], [68 - cam + dx * 0.6, 188 + dy * 0.9], [68 - cam + dx, 200 + dy]], 9, "#2f7a52");
+  }
+  const y = base - paddleHeight(game, game.px), slope = (paddleHeight(game, game.px + 6) - paddleHeight(game, game.px - 6)) / 12;
+  c.globalAlpha = game.ducking ? 0.55 : 1;
+  surfer(game.px - cam, y + (game.ducking ? 62 : 3), Math.atan(slope) * 0.8, game.ducking ? "duck" : "paddle");
+  c.globalAlpha = 1;
+  meter("Breath", game.breath, 20, 58, game.tired ? "#ff8c5a" : "#8fe3d6");
+  if (game.px < LINEUP) meter("Out", (game.px - 130) / (LINEUP - 130), 20, 80, "#ffd166");
+  const danger = game.waves.some(w => isBroken(w) && w.x > game.px - 30 && w.x - game.px < 170);
+  text(catchable(game) ? "Catch it now! Press Space" : game.px >= LINEUP ? "Pick a wave. Bigger waves pay more" :
+    danger ? "Hold Down to duck under!" : "Hold Right to paddle out", W / 2, 470, 24);
+}
+function drawRide() {
+  const cam = game.s - 270, size = SIZES[game.wave], camY = Math.max(0, game.y - 175) * 0.8, base = 365 + camY;
+  water(x => 115 + size.h * 1.1 + 18 * Math.sin((x + cam * 0.4) * 0.008), base, "#2c8a99", "#e9fafa");
+  water(x => rideHeight(game, x + cam), base, "#135a78", "#a6e4e2");
+  c.fillStyle = "#f4fbfb";
+  for (let i = 0; i < 9; i++) {
+    const x = i * 17 - 20;
+    c.beginPath(); c.arc(x, base - rideHeight(game, x + cam) - 34 + i * 4 + 7 * Math.sin(game.time * 8 + i * 2), 32 - i * 2, 0, 7); c.fill();
+  }
+  const y = base - game.y;
+  if (game.mode === "crash") {
+    c.fillStyle = "#f4fbfb";
+    for (let i = 0; i < 12; i++) {
+      const t = 1.6 - game.crash, a = Math.PI * i / 11;
+      c.beginPath(); c.arc(270 + Math.cos(a) * 95 * t, y - Math.sin(a) * 150 * t + 110 * t * t, 11, 0, 7); c.fill();
+    }
+    return;
+  }
+  if (!game.air) {
+    c.fillStyle = "#f4fbfb";
+    for (let i = 1; i < 6; i++) { const x = 235 - i * 13; c.beginPath(); c.arc(x, base - rideHeight(game, x + cam) - 4 - i * 2 * Math.abs(Math.sin(game.time * 11 + i)), 7 - i * 0.7, 0, 7); c.fill(); }
+  }
+  surfer(270, y, game.angle, game.gliding ? "glide" : "ride");
+  meter("Glide", game.glide, 20, 58, "#ff9d7a");
+  meter("Wave", 1 - game.rideTime / size.time, 20, 80, "#8fe3d6");
+  text(game.air ? "Left or Right to flip. Hold Space to glide" : "Press Space to jump", W / 2, 470, 24);
+}
+function draw() {
+  const ratio = canvas.clientWidth * (devicePixelRatio || 1) / W;
+  const w = Math.max(1, Math.round(W * ratio)), h = Math.max(1, Math.round(H * ratio));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  c.setTransform(w / W, 0, 0, h / H, 0, 0);
+  sky();
+  game.mode === "paddle" ? drawPaddle() : drawRide();
+  c.fillStyle = "#ffd166"; c.beginPath(); c.arc(33, 32, 12, 0, 7); c.fill();
+  c.strokeStyle = "#c98a1d"; c.lineWidth = 3; c.stroke();
+  text(String(game.coins), 54, 41, 26, "#ffd166", "left");
+  text(`Best ${best}`, W - 20, 38, 20, "#fff", "right");
+  popups.forEach((p, i) => {
+    c.globalAlpha = Math.min(1, p.life);
+    text(p.text + (p.coins ? `  +${p.coins}` : ""), W / 2, 115 + i * 36, 30, p.coins ? "#ffd166" : "#fff");
+    c.globalAlpha = 1;
+  });
+  if (!started) {
+    c.fillStyle = "rgba(18,40,62,.6)"; c.fillRect(0, 0, W, H);
+    text("Wave Rider", W / 2, 180, 68, "#ffd166");
+    text("Paddle out, catch a wave, do tricks, earn coins", W / 2, 240, 25);
+    text("Press any control to start", W / 2, 310, 25, "#8fe3d6");
+  }
+}
+function tick(dt) {
+  if (!started) return;
+  step(game, input, dt);
+  input.jumpPressed = false;
+  for (const e of game.events.splice(0)) popups.push({ ...e, life: 2 });
+  popups = popups.filter(p => (p.life -= dt) > 0).slice(-3);
+  if (game.coins > best) { best = game.coins; try { localStorage.setItem("wave-rider-best", best); } catch {} }
+}
+let last = performance.now();
+function frame(now) {
+  bank += Math.min(0.1, (now - last) / 1000); last = now;
+  while (bank >= 1 / 60) { tick(1 / 60); bank -= 1 / 60; }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
