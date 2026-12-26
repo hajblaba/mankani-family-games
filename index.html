@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mankani Family Games</title>
+<style>
+:root{--bg:#fff8ec;--ink:#24304a;--soft:#5c6680;--card:#fff;--line:#e8dcc4;--a:#d6452b;--b:#17736b}
+@media(prefers-color-scheme:dark){:root{--bg:#172033;--ink:#f6efe0;--soft:#b3bccf;--card:#212c44;--line:#36435f;--a:#ff8a70;--b:#62cabd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:56px 20px}
+h1{font-size:clamp(2.2rem,7vw,4rem);line-height:1.05;margin:0 0 12px}
+header p{color:var(--soft);margin:0 0 40px}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+section{background:var(--card);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:16px;padding:24px;min-width:0}
+h2{margin:0 0 16px;font-size:1.3rem;overflow-wrap:anywhere}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+a.game{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;border:2px solid var(--c);border-radius:12px;color:var(--ink);text-decoration:none;font-weight:700}
+a.game:hover,a.game:focus-visible{background:var(--c);color:var(--card)}
+.empty{color:var(--soft);margin:0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Mankani Family Games</h1><p>Games we made ourselves. Pick one and play.</p></header>
+<div class="players" id="players"></div>
+</main>
+<script>
+// Games appear automatically: any games/<person>/<game>/index.html on main is listed.
+const REPO = "hajblaba/mankani-family-games";
+const PEOPLE = ["hajblaba", "jaishiv660-code"];
+const COLORS = ["var(--a)", "var(--b)"];
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+const pretty = s => s.replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase());
+function render(games, message) {
+  const box = document.getElementById("players");
+  box.replaceChildren(...PEOPLE.map((person, i) => {
+    const card = el("section");
+    card.style.setProperty("--c", COLORS[i % COLORS.length]);
+    card.append(el("h2", "", person));
+    const mine = games.filter(g => g.person === person);
+    if (!mine.length) { card.append(el("p", "empty", message)); return card; }
+    const list = el("ul");
+    for (const g of mine) {
+      const a = el("a", "game");
+      a.href = ["games", g.person, g.name].map(encodeURIComponent).join("/") + "/";
+      a.append(el("span", "", pretty(g.name)), el("span", "", "Play"));
+      const li = el("li"); li.append(a); list.append(li);
+    }
+    card.append(list);
+    return card;
+  }));
+}
+render([], "Loading games…");
+fetch(`https://api.github.com/repos/${REPO}/git/trees/main?recursive=1`)
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d => render(d.tree
+    .map(f => f.path.match(/^games\/([^/]+)\/([^/]+)\/index\.html$/))
+    .filter(Boolean).map(m => ({ person: m[1], name: m[2] })), "First game coming soon."))
+  .catch(() => render([], "Couldn't load the games. Try again in a little while."));
+</script>
+</body>
+</html>
