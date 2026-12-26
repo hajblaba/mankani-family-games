@@ -1,0 +1,298 @@
+// Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
+import * as THREE from "./vendor/three.module.min.js";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js";
+import { createSurfer, LOOKS } from "./surfer.js";
+
+const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
+const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+let stored = {}, started = false;
+try { stored = JSON.parse(localStorage.getItem("wave-rider-save")) || {}; } catch {}
+let game = newGame(Math.random, stored), savedText = "";
+
+// ---------- Arrow keys (and matching on-screen arrows for phones) ----------
+const NAMES = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+const held = {}, tapped = {};
+function press(k) { held[k] = tapped[k] = true; if (!started) begin(); }
+addEventListener("keydown", e => {
+  const k = NAMES[e.key];
+  if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  if (!e.repeat) press(k);
+});
+addEventListener("keyup", e => { if (NAMES[e.key]) held[NAMES[e.key]] = false; });
+addEventListener("blur", () => { for (const k in held) held[k] = false; });
+for (const b of document.querySelectorAll("#touch button")) {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.k); });
+  for (const t of ["pointerup", "pointercancel"]) b.addEventListener(t, () => { held[b.dataset.k] = false; });
+  b.addEventListener("contextmenu", e => e.preventDefault());
+}
+function begin() { started = true; $("start").hidden = true; $("hud").hidden = false; startSound(); }
+$("start").addEventListener("click", begin);
+
+// ---------- Sound: filtered noise makes surf and wind ----------
+let audio = null, muted = false;
+function startSound() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (audio || !AC) return;
+  try {
+    const ctx = new AC(), buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = buffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const layer = (type, freq) => {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = buffer; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = 0;
+      s.connect(f).connect(g).connect(ctx.destination); s.start(0, Math.random() * 3);
+      return g.gain;
+    };
+    audio = { ctx, surf: layer("lowpass", 420), hiss: layer("bandpass", 2600), wind: layer("bandpass", 700) };
+  } catch { audio = null; }
+}
+function mixSound() {
+  if (!audio) return;
+  const t = audio.ctx.currentTime, on = muted || document.hidden ? 0 : 1, near = nextWave(game);
+  const roar = game.mode === "paddle" || game.mode === "shop" ? (near ? 0.1 + 0.3 * Math.exp(-Math.abs(near.x - game.d) / 9) : 0.1) : 0.42 + (game.size || 0) * 0.08;
+  audio.surf.setTargetAtTime(on * roar * (game.mode === "wash" || game.mode === "crash" ? 1.7 : 1), t, 0.2);
+  audio.hiss.setTargetAtTime(on * (game.duck ? 0 : game.mode === "ride" && !game.air ? 0.05 : 0.012), t, 0.1);
+  audio.wind.setTargetAtTime(on * (game.air ? 0.16 : 0.02), t, 0.15);
+}
+$("mute").addEventListener("click", () => { muted = !muted; $("mute").textContent = muted ? "Sound off" : "Sound on"; $("mute").blur(); });
+
+// ---------- Scene ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true, powerPreference: "high-performance" });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+const { sea, sky } = createOcean(), surfer = createSurfer();
+const sun = new THREE.DirectionalLight("#ffd9a8", 3.6), fill = new THREE.DirectionalLight("#cfe0ee", 1.5);
+sun.position.copy(SUN).multiplyScalar(50); fill.position.set(12, 16, 25);
+scene.add(sky, sea, surfer.group, new THREE.HemisphereLight("#bcd2e6", "#1c5560", 1.7), sun, fill);
+let quality = Math.min(devicePixelRatio || 1, 1.75), slow = 0;
+function resize() {
+  renderer.setPixelRatio(quality); renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 68 : 48; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+// ---------- Spray ----------
+const MAX = 1800, drops = { p: new Float32Array(MAX * 3), v: new Float32Array(MAX * 3), a: new Float32Array(MAX * 3), next: 0 };
+const sprayGeo = new THREE.BufferGeometry();
+sprayGeo.setAttribute("position", new THREE.BufferAttribute(drops.p, 3)); sprayGeo.setAttribute("info", new THREE.BufferAttribute(drops.a, 3));
+const sprayMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { uScale: { value: 1 } },
+  vertexShader: "attribute vec3 info; uniform float uScale; varying float vA; void main(){ vec4 m = viewMatrix*vec4(position,1.0); float k = clamp(info.x/info.y,0.0,1.0); vA = k*(info.z > .12 ? .2 : .75); gl_Position = projectionMatrix*m; gl_PointSize = info.x > 0.0 ? min(220.0, uScale*info.z*(1.0+(1.0-k)*1.6)/max(.2,-m.z)) : 0.0; }",
+  fragmentShader: "varying float vA; void main(){ float d = length(gl_PointCoord-.5)*2.0; gl_FragColor = vec4(vec3(.93,.95,.96), vA*(1.0-smoothstep(.2,1.0,d))); }",
+});
+const spray = new THREE.Points(sprayGeo, sprayMat); spray.frustumCulled = false; scene.add(spray);
+const rand = s => (Math.random() - 0.5) * 2 * s;
+function splash(at, dir, count, spread, size = 0.06, life = 0.9) {
+  for (let n = 0; n < count; n++) {
+    const i = drops.next = (drops.next + 1) % MAX, mist = Math.random() < 0.22, l = life * (0.5 + Math.random() * 0.7);
+    drops.p.set([at.x + rand(0.15), at.y + rand(0.08), at.z + rand(0.15)], i * 3);
+    drops.v.set([dir.x + rand(spread), dir.y + rand(spread), dir.z + rand(spread)], i * 3);
+    drops.a.set([l, l, mist ? size * 7 : size * (0.4 + Math.random())], i * 3);
+  }
+}
+function moveSpray(dt, drift) {
+  for (let i = 0; i < MAX; i++) {
+    if (drops.a[i * 3] <= 0) continue;
+    drops.a[i * 3] -= dt; drops.v[i * 3 + 1] -= 9 * dt;
+    drops.p[i * 3] += (drops.v[i * 3] + drift.x) * dt; drops.p[i * 3 + 1] += drops.v[i * 3 + 1] * dt; drops.p[i * 3 + 2] += (drops.v[i * 3 + 2] + drift.z) * dt;
+  }
+  sprayGeo.attributes.position.needsUpdate = sprayGeo.attributes.info.needsUpdate = true;
+}
+
+// ---------- Moving everything ----------
+const at = V(0, 0, 0), look = V(0, 1, -8), cam = V(1.4, 2.2, 5.5), turn = new THREE.Quaternion(), carry = { ride: 0, scroll: 0, mode: "paddle", wasAir: false, fade: 0, z0: 0, seaZ: 0, cut: true };
+const heading = (forward, up) => { const x = forward.clone().normalize(), z = V().crossVectors(x, up).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, V().crossVectors(z, x), z)); };
+
+function animate(dt) {
+  const g = game, riding = g.mode === "ride" || g.mode === "crash", tumbling = g.mode === "crash" || g.mode === "wash", W = uniforms.uWaves.value;
+  uniforms.uTime.value += dt;
+  if (g.mode !== carry.mode) {
+    if (g.mode === "ride") { carry.z0 = -g.caught; carry.ride = 0; }
+    if (g.mode === "crash") splash(at.clone().add(V(0, 0.4, 0)), V(1, 5, 2), 420, 3.6, 0.09, 1.7);
+    if (g.mode === "wash") splash(at.clone().add(V(0, 0.5, -0.5)), V(0, 3, 4), 360, 3, 0.09, 1.4);
+    if (!riding && (carry.mode === "ride" || carry.mode === "crash")) { carry.ride = 0; carry.cut = true; carry.fade = 1; }
+    carry.mode = g.mode;
+  }
+  carry.ride = riding ? Math.min(1, carry.ride + dt / 1.1) : 0;
+  const r = carry.ride * carry.ride * (3 - 2 * carry.ride), speed = 9 + (g.size || 0) * 1.5;
+  uniforms.uRide.value = r;
+  uniforms.uScroll.value.set(carry.scroll += riding ? speed * r * dt : 0, riding ? carry.seaZ : carry.seaZ = -g.d);
+  for (const w of W) w.set(0, 0, 0, 0);
+  if (riding) {
+    W[0].set(carry.z0 * (1 - r), SIZES[g.size].h, 0.25, 0);
+    // More swell lines rolling in behind.
+    for (let i = 1; i < 4; i++) W[i].set(-34 * i - 6 + 3 * Math.sin(uniforms.uTime.value * 0.2 + i), SIZES[g.size].h * 0.75, 0.1, 0);
+  }
+  else g.waves.slice(0, MAX_WAVES).forEach((w, i) => {
+    const s = clamp((BREAK_AT + 17 - w.x) / 17), broken = Math.max(clamp((BREAK_AT + 1 - w.x) / 5), g.mode === "wash" && w.hit && Math.abs(w.x - g.d) < 14 ? clamp((g.washTime - g.wash) * 2) : 0), rise = clamp((g.d + 95 - w.x) / 30);
+    W[i].set(-(w.x - g.d), SIZES[w.size].h * (0.3 + 0.7 * rise) * (w.x < BREAK_AT ? Math.max(0.45, 1 - (BREAK_AT - w.x) / 70) : 1), 0.12 + s * 0.88, broken);
+  });
+
+  // Where the board touches the water.
+  let forward = V(0, 0, -1), up, water, name = g.duck ? "duck" : "prone";
+  const wave = waveAt(0, 0), height = riding ? carve(g.phase) : 0, tilt = riding ? Math.sin(g.phase) * (g.air ? 0.5 : 1) : 0;
+  const p = riding ? (wave.z + wave.front * (0.9 + 0.35 * Math.cos(g.phase))) * r : 0;
+  water = surface(0, p);
+  const dx = surface(0.4, p).sub(water), dz = surface(0, p + 0.4).sub(water);
+  up = V().crossVectors(dz, dx).normalize();
+  if (riding) {
+    const ride = dx.clone().normalize().addScaledVector(dz.clone().normalize(), -0.5 * tilt + (g.turn || 0) * (g.turnDir || 1) * -0.9);
+    forward.lerp(ride, clamp(r * 1.5)).normalize();
+    if (g.air) { up.lerp(V(0, 1, 0), 0.75).normalize(); forward.y *= 0.4; }
+    name = tumbling ? "tumble" : g.belly ? "belly" : g.flip ? "tuck" : g.grab ? "grab" : g.gliding ? "glide" : g.air ? "air" : r > 0.35 ? "ride" : "prone";
+  }
+  at.copy(water); at.y += (riding ? g.y * 0.7 : 0) - (g.duck ? 0.75 : riding ? 0.02 : 0.07);
+  if (g.duck || (carry.dip || 0) > 0.01) { carry.dip = (carry.dip || 0) + ((g.duck ? 1 : 0) - (carry.dip || 0)) * damp(8, dt); at.y = water.y - 0.07 - 0.75 * carry.dip; }
+  if (g.mode === "wash") name = "tumble";
+  if (tumbling) { at.y += 0.75 - 0.7 * Math.sin(Math.PI * clamp(1 - g.wash / g.washTime)); at.z += 0.9; }
+  turn.slerp(heading(forward, up), carry.cut ? 1 : damp(g.air ? 6 : 12, dt));
+  surfer.group.position.copy(at); surfer.group.quaternion.copy(turn);
+  // Flips turn around the middle of the body, not the board.
+  const f = g.air && g.flip ? g.flip.t : 0, angle = f * f * (3 - 2 * f) * Math.PI * 2 * (g.flip ? g.flip.dir : 1);
+  const roll = tumbling ? (g.washTime - g.wash) * 4.6 : 0;
+  surfer.spin.rotation.set(roll * 0.8, roll * 0.35, angle + roll);
+  // The board is ripped away and drags on its leash.
+  surfer.setBoard(g.board);
+  surfer.board().position.set(tumbling ? -0.9 : 0, tumbling ? 0.5 : 0.05, tumbling ? 0.8 : 0); surfer.board().rotation.y = roll * 0.7;
+  surfer.spin.position.set(0.6 * Math.sin(angle), 0.6 - 0.6 * Math.cos(angle), 0);
+    surfer.update(name, dt, uniforms.uTime.value * (!riding && !held.up ? 0.25 : 1));
+  uniforms.uSurfer.value.set(water.x, water.y, water.z, tumbling ? 0 : 1 / (1 + (g.y || 0)));
+  uniforms.uTrail.value.set(riding && !g.air ? r : (uniforms.uTrail.value.x * (1 - damp(2, dt))), wave.front, g.phase || 0, 0.9);
+
+  // Spray from the board, the breaking lip and landings.
+  const back = V(-0.8, 0.05, 0).applyQuaternion(turn).add(at);
+  if (g.mode === "ride" && !g.air && r > 0.5) splash(back, V(-2, 1.4 + 3.5 * g.turn, 1.2 + g.turn), 2 + Math.round(9 * g.turn), 0.8 + g.turn, 0.035, 0.7);
+  if (!riding && held.up && !g.duck && started) splash(V(0.4 * Math.sign(Math.sin(uniforms.uTime.value * 5.5)), at.y + 0.05, -0.5), V(0, 0.8, 1), 1, 0.5, 0.025, 0.4);
+  if (carry.wasAir && !g.air && g.mode === "ride") splash(at, V(-1, 3, 1.5), 130, 2, 0.05, 1);
+  carry.wasAir = g.mode === "ride" && g.air;
+  if (riding && r > 0.6) for (let n = 0; n < 4; n++) {
+    const x = -5 - Math.random() * 16, w = waveAt(0, x);
+    splash(surface(x, w.front * 0.35), V(-1, 1.2 + Math.random() * 2, 1.5), 1, 1.1, 0.1, 1.2);
+  }
+  if (!riding) for (let i = 0; i < Math.min(g.waves.length, MAX_WAVES); i++) if (W[i].w > 0.3 && Math.abs(W[i].x) < 30) splash(surface(rand(13), W[i].x + 0.8), V(0, 1.6, 4.5), 1, 1.2, 0.09, 0.9);
+  if (tumbling) splash(at.clone().add(V(rand(1), 0.7, rand(0.6))), V(0, 2.2, 1.5), 7, 2, 0.08, 0.9);
+  moveSpray(dt, riding ? V(-speed * 0.45, 0, 0) : V(0, 0, 0));
+
+  // Camera: low behind you while paddling, then beside you in front of the wave.
+  const H = riding ? SIZES[g.size].h : 0, tall = camera.aspect < 1 ? 1.35 : 1;
+  const wantCam = V(1.5, 1.7 + water.y * 0.75, 5.4 * tall).lerp(V(3.4, 1.25 + H * 0.28 + (g.y || 0) * 0.35, water.z + (4.5 + H * 0.62) * tall), r);
+  const wantLook = V(0, 0.7 + water.y * 0.6, -7).lerp(V(-0.9, at.y * 0.8 + 0.75, water.z - 0.6), r);
+  wantCam.y = Math.max(wantCam.y, surface(wantCam.x, wantCam.z).y + 0.9, surface(wantCam.x, wantCam.z - 1.5).y + 0.7);
+  const follow = carry.cut ? 1 : damp(riding ? 5 : 6, dt);
+  cam.lerp(wantCam, follow); look.lerp(wantLook, carry.cut ? 1 : damp(7, dt)); carry.cut = false;
+  const shake = tumbling ? 0.16 : 0;
+  camera.position.copy(cam).add(V(rand(shake), rand(shake), rand(shake))); camera.lookAt(look);
+  carry.fade = Math.max(0, carry.fade - dt * 1.4);
+  $("fade").style.opacity = carry.fade;
+  // Pulled under: the screen goes murky, then clears as you come up.
+  const gone = tumbling ? 1 - g.wash / g.washTime : 0, under = tumbling ? smoothstep(0.22, 0.45, gone) * (1 - smoothstep(0.78, 1, gone)) : g.duck ? 0.35 * (carry.dip || 0) : 0;
+  $("under").style.opacity = under;
+  $("under").style.transform = `rotate(${roll * 25}deg) scale(1.6)`;
+  const sky = SKIES[(g.level - 1) % SKIES.length], k = carry.sky ? damp(0.6, dt) : 1; carry.sky = true;
+  for (const [u, key] of [["uLow", "low"], ["uMid", "mid"], ["uTop", "top"], ["uGlow", "glow"]]) uniforms[u].value.lerp(sky[key], k);
+  uniforms.uCloud.value += (sky.cloud - uniforms.uCloud.value) * k;
+  sprayMat.uniforms.uScale.value = renderer.domElement.height / Math.tan(camera.fov * Math.PI / 360);
+}
+
+// ---------- Words on screen ----------
+const touch = matchMedia("(pointer: coarse)").matches, ARROW = { up: "↑", down: "↓", left: "←", right: "→" };
+let shown = "", toastTime = 0;
+function prompt() {
+  const g = game;
+  if (g.mode === "shop") return [];
+  if (g.mode === "crash") return ["Wipeout! You keep your coins"];
+  if (g.mode === "wash") return ["Washed back towards the beach"];
+  if (g.mode === "paddle") {
+    const w = nextWave(g);
+    if (g.d < LINEUP) {
+      if (w && isBroken(w) && !w.hit && w.x - g.d < 13) return [["down"], "Hold to duck under the white water"];
+      return [["up"], "Hold to paddle out"];
+    }
+    const c = catchable(g);
+    if (c) return [["up"], `Catch it now! ${SIZES[c.size].name} wave, ${SIZES[c.size].coins} coins`];
+    return w && w.x - g.d < 60 ? [["up"], `${SIZES[w.size].name} wave coming. Hold to catch it`, ["down"], "Duck under it"] : ["Wait here for a wave"];
+  }
+  if (g.belly) { const n = BELLY_WAVES - g.rides; return [["left", "right"], `Turn. You stand up after ${n} more ${n > 1 ? "waves" : "wave"}`]; }
+  if (g.air) return g.gliding ? [["left", "right"], "Flip while you glide"] : [["left", "right"], "Flip", ["up"], "Glide", ["down"], "Grab"];
+  if (held.up && g.rideTime > 0.8) return [["up"], "Let go, then press again to jump"];
+  return [["up"], "Jump"];
+}
+const cache = {};
+const put = (id, v) => { if (cache[id] !== v) $(id).textContent = cache[id] = v; };
+function hud(dt) {
+  const parts = prompt(), key = JSON.stringify(parts);
+  if (key !== shown) {
+    shown = key;
+    $("prompt").replaceChildren(...parts.map(x => {
+      if (!Array.isArray(x)) { const s = document.createElement("span"); s.textContent = x; return s; }
+      const s = document.createElement("span"); s.className = "keys";
+      for (const k of x) { const b = document.createElement("kbd"); b.textContent = ARROW[k]; s.append(b); }
+      return s;
+    }).filter(n => n.textContent));
+  }
+  put("coins", String(game.coins)); const goal = levelInfo(game.level);
+  put("level", `Level ${game.level}: ${goal.name}`);
+  put("goal", `Waves ${Math.min(game.wavesDone, goal.waves)}/${goal.waves}` + (goal.tricks ? `, tricks ${Math.min(game.tricksDone, goal.tricks)}/${goal.tricks}` : ""));
+  const riding = game.mode === "ride";
+  put("barName", riding ? "Wave left" : "Paddle out");
+  $("bar").style.transform = `scaleX(${riding ? clamp(1 - game.rideTime / (game.belly ? 9 : SIZES[game.size].time)) : clamp(game.d / LINEUP)})`;
+  for (const e of game.events.splice(0)) { put("toastText", e.text); put("toastCoins", e.coins ? `+${e.coins}` : ""); toastTime = 1.8; }
+  toastTime -= dt;
+  $("toast").style.opacity = clamp(toastTime * 3);
+  const text = JSON.stringify(saveOf(game));
+  if (started && text !== savedText) { savedText = text; try { localStorage.setItem("wave-rider-save", text); } catch {} }
+  drawShop();
+}
+
+const STATS = ["Speed", "Jump", "Control"];
+let shopKey = "";
+function drawShop() {
+  const open = game.mode === "shop", key = open ? [game.pick, game.coins, game.board, game.owned].join() : "";
+  if (key === shopKey) return;
+  shopKey = key; $("shop").hidden = !open;
+  if (!open) return;
+  $("shopTitle").textContent = game.levelUp ? `Level ${game.level}: ${levelInfo(game.level).name}` : "Board shop";
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  $("boards").replaceChildren(...BOARDS.map((b, i) => {
+    const owned = game.owned.includes(i), [base, band, long, wide] = LOOKS[i], card = make("button", "card" + (i === game.pick ? " picked" : "")), h = 150 * long, w = 21 * wide;
+    card.innerHTML = `<svg viewBox="-40 -88 80 176" aria-hidden="true"><path d="M0 ${-h / 2} C${w * 1.1} ${-h / 4} ${w * 1.15} ${h / 5} ${w * 0.45} ${h / 2} L${-w * 0.45} ${h / 2} C${-w * 1.15} ${h / 5} ${-w * 1.1} ${-h / 4} 0 ${-h / 2}Z" fill="${base}"/><path d="M0 ${-h / 2 + 3}V${h / 2}" stroke="${band}" stroke-width="1.5"/><path d="M${-w * 0.7} ${-h / 6}H${w * 0.7}" stroke="${band}" stroke-width="6"/></svg>`;
+    card.append(make("b", "", b.name), make("span", "price", i === game.board ? "Using now" : owned ? "Yours" : `${b.price} coins`));
+    b.stats.forEach((v, n) => { const row = make("span", "stat", STATS[n]), bar = make("i"); bar.style.setProperty("--v", v / 5); row.append(bar); card.append(row); });
+    card.addEventListener("click", () => { if (game.pick === i) press("up"); else game.pick = i; held.up = false; });
+    return card;
+  }));
+  const have = game.owned.includes(game.pick), short = BOARDS[game.pick].price - game.coins;
+  $("buy").textContent = game.pick === game.board ? "You're using this board" : have ? "Use this board" : short > 0 ? `${short} more coins needed` : "Buy this board";
+}
+$("openShop").addEventListener("click", () => { $("openShop").blur(); if (!started) begin(); if (game.mode === "paddle") { game.levelUp = false; openShop(game); } });
+$("go").addEventListener("click", () => { press("down"); held.down = false; });
+
+let bank = 0;
+function advance(dt) {
+  if (started) {
+    bank += dt;
+    while (bank >= 1 / 120) {
+      const input = {};
+      for (const k of KEYS) { input[k] = !!(held[k] || tapped[k]); tapped[k] = false; }
+      step(game, input, 1 / 120);
+      bank -= 1 / 120;
+    }
+  }
+  animate(dt); hud(dt); mixSound();
+  renderer.render(scene, camera);
+}
+let last = performance.now(), running = true;
+function loop(now) {
+  if (!running) return;
+  const real = (now - last) / 1000; last = now;
+  advance(Math.min(0.05, Math.max(0, real)));
+  // If the computer is struggling, draw fewer pixels so it stays smooth.
+  slow = real > 0.024 && real < 0.2 ? slow + 1 : Math.max(0, slow - 0.5);
+  if (slow > 40 && quality > 0.7) { quality *= 0.8; slow = 0; resize(); }
+  requestAnimationFrame(loop);
+}
+if (touch) $("touch").hidden = false;
+requestAnimationFrame(loop);
+$("loading").hidden = true;
+// Used by the automatic tests.
+window.waveRider = { get game() { return game; }, set game(g) { game = g; }, advance, stop() { running = false; }, canvas: renderer.domElement };

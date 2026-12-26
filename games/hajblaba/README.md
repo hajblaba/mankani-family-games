@@ -1,3 +1,3 @@
 # Games by hajblaba
 
-- [Wave Rider](wave-rider): paddle out, catch waves, then jump, glide and flip for coins.
+- [Wave Rider](wave-rider): a 3D surfing game. Paddle out, catch waves, do tricks, and spend coins on better boards. Uses [three.js](https://threejs.org) (MIT licence).
