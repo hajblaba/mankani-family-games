@@ -17,8 +17,41 @@ const BOARDS = [
   board("Foam board", 0, 1, 1, 1), board("Retro fish", 150, 2, 2, 2), board("Shortboard", 500, 3, 3, 3), board("Carbon pro", 1200, 5, 4, 4),
   board("Sunset longboard", 80, 2, 1, 2), board("Great wave", 300, 3, 2, 2), board("Hibiscus", 400, 2, 3, 3), board("Checkerboard", 650, 3, 4, 3),
   board("Flame", 800, 4, 4, 3), board("Tiger shark", 1000, 4, 4, 4), board("Galaxy", 1800, 5, 5, 4), board("Gold", 3000, 5, 5, 5),
+  // These carry the player's initials. Everyone owns the first one.
+  board("My board", 0, 1, 1, 1), board("My stripes", 350, 3, 2, 3), board("My night board", 900, 4, 4, 4), board("My champion", 2200, 5, 5, 4),
 ];
-const SHOP_ORDER = BOARDS.map((b, i) => i).sort((a, b) => BOARDS[a].price - BOARDS[b].price);
+// Everything you can wear. style: each point gives 1% extra coins.
+const MY_BOARD = 12;
+const cleanName = text => [...String(text ?? "").replace(/\s+/g, " ").trim()].slice(0, 16).join("");
+const cleanInitials = text => [...String(text ?? "").replace(/\s+/g, "").toUpperCase()].slice(0, 3).join("");
+// "Maya Lee" gives ML, "Maya" gives M.
+function initialsFrom(name) {
+  const words = cleanName(name).split(/[\s_.-]+/).filter(Boolean), first = w => w ? [...w][0] : "";
+  return cleanInitials(first(words[0]) + (words.length > 1 ? first(words[words.length - 1]) : ""));
+}
+const initialsOf = g => g.initials || "WR";
+function setName(g, name, letters) {
+  const first = !g.name;
+  g.name = cleanName(name);
+  g.initials = g.name ? cleanInitials(letters) || initialsFrom(g.name) : "";
+  // Show off the initials straight away.
+  if (first && g.name && g.board === 0) { g.board = MY_BOARD; if (g.tab === "board") g.pick = MY_BOARD; }
+}
+const item = (name, price, style) => ({ name, price, style });
+const GEAR = {
+  board: BOARDS,
+  suit: [item("Classic black", 0, 0), item("Deep blue", 100, 2), item("Lifeguard", 200, 3), item("Sunset fade", 350, 4), item("Zebra", 550, 5), item("Reef camo", 700, 5), item("Neon", 1000, 7), item("Gold rush", 2000, 9)],
+  hat: [item("No hat", 0, 0), item("Surf cap", 80, 1), item("Bucket hat", 180, 2), item("Straw hat", 300, 3), item("Shark fin", 600, 5), item("Crown", 1800, 8)],
+  shades: [item("No shades", 0, 0), item("Black", 60, 1), item("Red mirror", 150, 2), item("Ice blue", 250, 2), item("Neon green", 350, 3), item("Gold", 900, 5)],
+  hair: [item("Dark brown", 0, 0), item("Sun-bleached", 60, 1), item("Jet black", 60, 1), item("Copper", 120, 1), item("Ocean blue", 260, 2), item("Hot pink", 260, 2)],
+  pose: [item("Relaxed", 0, 0), item("Wave hello", 50, 1), item("Arms up", 150, 2), item("Strong", 250, 2), item("Dance", 450, 3)],
+};
+const TABS = Object.keys(GEAR);
+const itemOrder = c => GEAR[c].map((x, i) => i).sort((a, b) => GEAR[c][a].price - GEAR[c][b].price);
+const ownedOf = (g, c) => c === "board" ? g.owned : g.got[c], wornOf = (g, c) => c === "board" ? g.board : g.wear[c];
+// What the surfer is showing: in the menu this includes something you're trying on.
+const shownOf = (g, c) => g.mode === "menu" && g.tab === c ? g.pick : wornOf(g, c);
+const styleOf = g => TABS.reduce((n, c) => n + (GEAR[c][wornOf(g, c)].style || 0), 0);
 // To finish a level: ride this many waves to the end and land this many tricks.
 // "mix" is the chance of a small wave, then of a small or big one.
 const LEVELS = [
@@ -33,14 +66,26 @@ const KEYS = ["up", "down", "left", "right"];
 
 // "save" is what was stored last time: coins, level, boards and progress.
 function newGame(random = Math.random, save = {}) {
-  const g = { random, coins: 0, rides: 0, level: 1, wavesDone: 0, tricksDone: 0, board: 0, owned: [0], offered: 0, ...save, time: 0, events: [], prev: {} };
+  const g = { random, coins: 0, rides: 0, level: 1, wavesDone: 0, tricksDone: 0, board: 0, owned: [0], tab: "board", ...save, time: 0, events: [], prev: {} };
+  // Older saves have no outfits yet.
+  const wear = {}, got = {};
+  for (const c of TABS) if (c !== "board") {
+    got[c] = Array.isArray(g.got?.[c]) ? g.got[c] : [0];
+    wear[c] = got[c].includes(g.wear?.[c]) && GEAR[c][g.wear[c]] ? g.wear[c] : 0;
+  }
+  Object.assign(g, { wear, got });
+  // name is null until the player has been asked, and "" if they skipped it.
+  g.name = typeof g.name === "string" ? cleanName(g.name) : null;
+  g.initials = g.name ? cleanInitials(g.initials) || initialsFrom(g.name) : "";
+  if (!g.owned.includes(MY_BOARD)) g.owned = [...g.owned, MY_BOARD];
   startPaddle(g, 0);
   return g;
 }
-const saveOf = g => ({ coins: g.coins, rides: g.rides, level: g.level, wavesDone: g.wavesDone, tricksDone: g.tricksDone, board: g.board, owned: g.owned, offered: g.offered });
+const saveOf = g => ({ coins: g.coins, rides: g.rides, level: g.level, wavesDone: g.wavesDone, tricksDone: g.tricksDone, board: g.board, owned: g.owned, wear: g.wear, got: g.got, name: g.name, initials: g.initials });
 const standing = g => g.rides >= BELLY_WAVES;
 // kind says how to show it: wave, trick, level (celebrated), bad or info.
 function say(g, text, coins = 0, kind = "info", detail = "") {
+  coins = Math.round(coins * (1 + styleOf(g) / 100));
   g.coins += coins;
   g.events.push({ text, coins, kind, detail });
 }
@@ -67,11 +112,7 @@ function step(g, input, dt) {
   g.time += dt;
   if (g.mode === "paddle") stepPaddle(g, input, dt);
   else if (g.mode === "ride") stepRide(g, input, fresh, dt);
-  else if (g.mode === "shop") stepShop(g, fresh);
-  else if (g.mode === "brief") {
-    if (fresh.up) g.mode = "paddle";
-    else if (fresh.down) openShop(g, bestBuy(g) || g.board);
-  }
+  else if (g.mode === "menu") stepMenu(g, fresh);
   else {
     // Tumbling under water: the wave carries you back towards the beach.
     g.wash -= dt;
@@ -196,40 +237,51 @@ function finishRide(g) {
   g.wavesDone++;
   const goal = levelInfo(g.level);
   say(g, "You rode it to the end!", SIZES[g.size].coins, "wave", g.wavesDone >= goal.waves ? "Wave goal complete!" : `Wave ${g.wavesDone} of ${goal.waves}`);
-  if (g.rides === BELLY_WAVES) say(g, "Now you can stand up!", 0, "level", "From now on you can jump and do tricks");
   g.levelUp = g.wavesDone >= goal.waves && g.tricksDone >= goal.tricks;
   if (g.levelUp) {
     g.level++;
     g.wavesDone = g.tricksDone = 0;
+    const before = g.coins;
     say(g, `Level ${g.level - 1} complete!`, 20 * (g.level - 1), "level");
-  }
-  startPaddle(g, 44);
-  // Each level starts with its mission. Visit the shop the first time you can afford a new board.
-  const next = SHOP_ORDER.filter(i => !g.owned.includes(i) && BOARDS[i].price > BOARDS[g.offered].price && BOARDS[i].price <= g.coins).pop() || 0;
-  if (next > 0) g.offered = next;
-  if (g.levelUp) showMission(g);
-  else if (next > 0) openShop(g, next);
+    startPaddle(g, 0);
+    openMenu(g, `Level ${g.level - 1} complete${g.name ? `, ${g.name}` : ""}!`, `You won ${g.coins - before} coins.` + (g.level === 2 ? " Now you can stand up, jump and do tricks." : " Ready for bigger waves?"));
+  } else startPaddle(g, 44);
 }
-function showMission(g) { g.mode = "brief"; }
-// The best new board you can afford, or 0.
-const bestBuy = g => SHOP_ORDER.filter(i => !g.owned.includes(i) && BOARDS[i].price <= g.coins).pop() || 0;
-function openShop(g, pick = g.board) {
-  g.back = g.mode === "brief" ? "brief" : "paddle";
-  g.mode = "shop";
-  g.pick = pick;
+
+// ---------- Menu: dress your surfer, pick a board, see your goals ----------
+const canBuy = (g, c) => GEAR[c].some((x, i) => !ownedOf(g, c).includes(i) && x.price <= g.coins);
+function openMenu(g, title = "", text = "") {
+  g.mode = "menu";
+  pickTab(g, g.tab);
+  g.result = title ? { title, text } : null;
 }
-function stepShop(g, fresh) {
-  const move = (fresh.right ? 1 : 0) - (fresh.left ? 1 : 0), n = SHOP_ORDER.length;
-  if (move) g.pick = SHOP_ORDER[(SHOP_ORDER.indexOf(g.pick) + move + n) % n];
-  if (fresh.up) {
-    const b = BOARDS[g.pick];
-    if (!g.owned.includes(g.pick)) {
-      if (g.coins < b.price) return say(g, `You need ${b.price - g.coins} more coins`);
-      g.coins -= b.price;
-      g.owned = [...g.owned, g.pick];
-    }
-    g.board = g.pick;
-    say(g, `${b.name} ready`);
-  }
-  if (fresh.down) g.mode = g.back;
+function pickTab(g, c) {
+  g.result = null;
+  g.tab = c;
+  g.pick = wornOf(g, c);
+}
+function pickItem(g, i) {
+  g.result = null;
+  g.pick = i;
+  if (!ownedOf(g, g.tab).includes(i)) return; // just trying it on
+  if (g.tab === "board") g.board = i; else g.wear[g.tab] = i;
+}
+function buyPicked(g) {
+  const { price } = GEAR[g.tab][g.pick];
+  if (ownedOf(g, g.tab).includes(g.pick) || price > g.coins) return false;
+  g.coins -= price;
+  if (g.tab === "board") g.owned = [...g.owned, g.pick]; else g.got[g.tab] = [...g.got[g.tab], g.pick];
+  pickItem(g, g.pick);
+  return true;
+}
+function play(g) {
+  g.mode = "paddle";
+  g.result = null;
+}
+// Arrow keys: left and right choose, down goes to the next kind of gear, up buys or plays.
+function stepMenu(g, fresh) {
+  const move = (fresh.right ? 1 : 0) - (fresh.left ? 1 : 0), order = itemOrder(g.tab), n = order.length;
+  if (move) pickItem(g, order[(order.indexOf(g.pick) + move + n) % n]);
+  if (fresh.down) pickTab(g, TABS[(TABS.indexOf(g.tab) + 1) % TABS.length]);
+  if (fresh.up && !buyPicked(g)) play(g);
 }

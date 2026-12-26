@@ -1,22 +1,24 @@
 // Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
 import * as THREE from "./vendor/three.module.min.js";
-import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=4";
-import { boardImage } from "./boards.js?v=4";
-import { createSurfer } from "./surfer.js?v=4";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=5";
+import { drawMenu } from "./menu.js?v=5";
+import { boardImage, setInitials } from "./boards.js?v=5";
+import { createSurfer } from "./surfer.js?v=5";
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
-let stored = {}, started = false;
+let stored = {};
 try { stored = JSON.parse(localStorage.getItem("wave-rider-save")) || {}; } catch {}
 let game = newGame(Math.random, stored), savedText = "";
+openMenu(game);
 
 // ---------- Arrow keys (and matching on-screen arrows for phones) ----------
 const NAMES = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 const held = {}, tapped = {};
-function press(k) { if (!started) return begin(); held[k] = tapped[k] = true; }
+function press(k) { startSound(); held[k] = tapped[k] = true; }
 addEventListener("keydown", e => {
   const k = NAMES[e.key];
-  if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!k || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
   e.preventDefault();
   if (!e.repeat) press(k);
 });
@@ -64,8 +66,6 @@ function helpTouch(input, dt) {
   const w = game.waves.find(w => !w.hit && w.x - game.d < 15 && w.x - game.d > -1);
   if (duckTime > 0) { input.down = true; if (!w) duckTime -= dt; }
 }
-function begin() { started = true; $("start").hidden = true; $("hud").hidden = false; startSound(); showMission(game); }
-$("start").addEventListener("click", begin);
 
 // ---------- Sound: filtered noise makes surf and wind ----------
 let audio = null, muted = false;
@@ -87,7 +87,7 @@ function startSound() {
 function mixSound() {
   if (!audio) return;
   const t = audio.ctx.currentTime, on = muted || document.hidden ? 0 : 1, near = nextWave(game);
-  const roar = game.mode === "paddle" || game.mode === "shop" ? (near ? 0.1 + 0.3 * Math.exp(-Math.abs(near.x - game.d) / 9) : 0.1) : 0.42 + (game.size || 0) * 0.08;
+  const roar = game.mode === "paddle" || game.mode === "menu" ? (near ? 0.1 + 0.3 * Math.exp(-Math.abs(near.x - game.d) / 9) : 0.1) : 0.42 + (game.size || 0) * 0.08;
   audio.surf.setTargetAtTime(on * roar * (game.mode === "wash" || game.mode === "crash" ? 1.7 : 1), t, 0.2);
   audio.hiss.setTargetAtTime(on * (game.duck ? 0 : game.mode === "ride" && !game.air ? 0.05 : 0.012), t, 0.1);
   audio.wind.setTargetAtTime(on * (game.air ? 0.16 : 0.02), t, 0.15);
@@ -102,7 +102,7 @@ function chime(kind) {
     o.connect(g).connect(audio.ctx.destination); o.start(t); o.stop(t + 0.55);
   });
 }
-$("mute").addEventListener("click", () => { muted = !muted; $("mute").textContent = muted ? "Sound off" : "Sound on"; $("mute").blur(); });
+$("mute").addEventListener("click", () => { muted = !muted; startSound(); $("mute").classList.toggle("off", muted); $("mute").setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off"); $("mute").blur(); });
 
 // ---------- Scene ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true, powerPreference: "high-performance" });
@@ -151,7 +151,46 @@ function moveSpray(dt, drift) {
 const at = V(0, 0, 0), look = V(0, 1, -8), cam = V(1.4, 2.2, 5.5), turn = new THREE.Quaternion(), carry = { ride: 0, scroll: 0, mode: "paddle", wasAir: false, fade: 0, z0: 0, seaZ: 0, cut: true };
 const heading = (forward, up) => { const x = forward.clone().normalize(), z = V().crossVectors(x, up).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, V().crossVectors(z, x), z)); };
 
+// In the menu the surfer stands on a wooden deck with the board beside them.
+const DECK = 0.62, deck = new THREE.Group(), room = { turn: 0, drag: false };
+for (let i = 0; i < 13; i++) {
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.06, 0.2), new THREE.MeshStandardMaterial({ color: new THREE.Color("#a77c50").multiplyScalar(0.8 + 0.3 * Math.abs(Math.sin(i * 12.9))), roughness: 0.85 }));
+  plank.position.set(0.04 * Math.sin(i * 7), DECK - 0.03, 1.15 - i * 0.212); deck.add(plank);
+}
+for (const x of [-2, 2]) for (const z of [1, -1.2]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.4, 14), new THREE.MeshStandardMaterial({ color: "#6d4d32", roughness: 0.9 })); post.position.set(x, DECK - 0.75, z); deck.add(post); }
+scene.add(deck);
+function wearNow(g) { surfer.setBoard(shownOf(g, "board")); surfer.setWear({ suit: shownOf(g, "suit"), hat: shownOf(g, "hat"), shades: shownOf(g, "shades"), hair: shownOf(g, "hair") }); }
+function animateMenu(dt) {
+  const g = game, t = uniforms.uTime.value += dt, W = uniforms.uWaves.value;
+  carry.mode = "menu"; carry.cut = true; carry.ride = 0; carry.dip = 0; carry.fade = 0;
+  uniforms.uRide.value = 0; uniforms.uScroll.value.set(0, t * 0.3); uniforms.uTrail.value.x = 0; uniforms.uSurfer.value.w = 0;
+  // Waves roll in behind the deck and fade before they reach it.
+  W.forEach((w, i) => { const k = (t * 0.05 + i / 3) % 1; i < 3 ? w.set(-85 + 72 * k, 3.4 * Math.sin(Math.PI * k), 0.15 + 0.6 * k, smoothstep(0.55, 0.85, k)) : w.set(0, 0, 0, 0); });
+  wearNow(g);
+  if (!room.drag) room.turn += (0.22 * Math.sin(t * 0.5) - room.turn) * damp(1.2, dt);
+  const L = surfer.board().geometry.boundingBox || (surfer.board().geometry.computeBoundingBox(), surfer.board().geometry.boundingBox), tall = L.max.x - L.min.x;
+  surfer.group.position.set(-0.26, DECK, 0); surfer.group.quaternion.setFromAxisAngle(V(0, 1, 0), room.turn);
+  surfer.spin.position.set(0, 0, 0); surfer.spin.rotation.set(0, 0, 0);
+  surfer.board().position.set(0.8, tall / 2 + 0.01, -0.12);
+  surfer.board().quaternion.setFromAxisAngle(V(0, 1, 0), Math.PI / 2 - 0.12).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2));
+  surfer.update(GEAR.pose[shownOf(g, "pose")].name, dt, t);
+  // Step back on tall screens so everything fits between the panels.
+  const portrait = camera.aspect < 1, away = portrait ? 5.6 : 5.1;
+  camera.position.set(0.05, 1.95, away); camera.lookAt(0.05, camera.aspect < 0.62 ? -0.25 : portrait ? 0.62 : 1.18, 0);
+  $("fade").style.opacity = 0; $("under").style.opacity = 0;
+  moveSpray(dt, V(0, 0, 0)); updateSky(dt);
+}
+function updateSky(dt) {
+  const sky = SKIES[(game.level - 1) % SKIES.length], k = carry.sky ? damp(0.6, dt) : 1; carry.sky = true;
+  for (const [u, key] of [["uLow", "low"], ["uMid", "mid"], ["uTop", "top"], ["uGlow", "glow"]]) uniforms[u].value.lerp(sky[key], k);
+  uniforms.uCloud.value += (sky.cloud - uniforms.uCloud.value) * k;
+  sprayMat.uniforms.uScale.value = renderer.domElement.height / Math.tan(camera.fov * Math.PI / 360);
+}
+
 function animate(dt) {
+  const inMenu = game.mode === "menu";
+  deck.visible = inMenu; fill.intensity = inMenu ? 2.6 : 1.5;
+  if (inMenu) return animateMenu(dt);
   const g = game, riding = g.mode === "ride" || g.mode === "crash", tumbling = g.mode === "crash" || g.mode === "wash", W = uniforms.uWaves.value;
   uniforms.uTime.value += dt * (g.mode === "paddle" ? Math.max(0.35, g.slow ?? 1) : 1);
   if (g.mode !== carry.mode) {
@@ -191,8 +230,8 @@ function animate(dt) {
     if (g.air) { up.lerp(V(0, 1, 0), 0.75).normalize(); forward.y *= 0.4; }
     name = tumbling ? "tumble" : g.belly ? "belly" : g.flip ? "tuck" : g.grab ? "grab" : g.gliding ? "glide" : g.air ? "air" : r > 0.35 ? "ride" : "prone";
   }
-  at.copy(water); at.y += (riding ? g.y * 0.7 : 0) - (g.duck ? 0.75 : riding ? 0.02 : 0.07);
-  if (g.duck || (carry.dip || 0) > 0.01) { carry.dip = (carry.dip || 0) + ((g.duck ? 1 : 0) - (carry.dip || 0)) * damp(8, dt); at.y = water.y - 0.07 - 0.75 * carry.dip; }
+  at.copy(water); at.y += (riding ? g.y * 0.7 : 0) - (g.duck ? 0.75 : riding ? 0.02 : 0.01);
+  if (g.duck || (carry.dip || 0) > 0.01) { carry.dip = (carry.dip || 0) + ((g.duck ? 1 : 0) - (carry.dip || 0)) * damp(8, dt); at.y = water.y - 0.01 - 0.75 * carry.dip; }
   if (g.mode === "wash") name = "tumble";
   if (tumbling) { at.y += 0.75 - 0.7 * Math.sin(Math.PI * clamp(1 - g.wash / g.washTime)); at.z += 0.9; }
   turn.slerp(heading(forward, up), carry.cut ? 1 : damp(g.air ? 6 : waiting ? 4 : 12, dt));
@@ -202,8 +241,8 @@ function animate(dt) {
   const roll = tumbling ? (g.washTime - g.wash) * 4.6 : 0;
   surfer.spin.rotation.set(roll * 0.8, roll * 0.35, angle + roll);
   // The board is ripped away and drags on its leash.
-  surfer.setBoard(g.board);
-  surfer.board().position.set(tumbling ? -0.9 : 0, tumbling ? 0.5 : 0.05, tumbling ? 0.8 : 0); surfer.board().rotation.y = roll * 0.7;
+  wearNow(g);
+  surfer.board().position.set(tumbling ? -0.9 : 0, tumbling ? 0.5 : 0.05, tumbling ? 0.8 : 0); surfer.board().rotation.set(0, roll * 0.7, 0);
   surfer.spin.position.set(0.6 * Math.sin(angle), 0.6 - 0.6 * Math.cos(angle), 0);
     surfer.update(name, dt, uniforms.uTime.value * (!riding && !held.up ? 0.25 : 1));
   uniforms.uSurfer.value.set(water.x, water.y, water.z, tumbling ? 0 : 1 / (1 + (g.y || 0)));
@@ -212,7 +251,7 @@ function animate(dt) {
   // Spray from the board, the breaking lip and landings.
   const back = V(-0.8, 0.05, 0).applyQuaternion(turn).add(at);
   if (g.mode === "ride" && !g.air && r > 0.5) splash(back, V(-2, 1.4 + 3.5 * g.turn, 1.2 + g.turn), 2 + Math.round(9 * g.turn), 0.8 + g.turn, 0.035, 0.7);
-  if (!riding && held.up && !g.duck && started) splash(V(0.4 * Math.sign(Math.sin(uniforms.uTime.value * 5.5)), at.y + 0.05, -0.5), V(0, 0.8, 1), 1, 0.5, 0.025, 0.4);
+  if (!riding && held.up && !g.duck) splash(V(0.4 * Math.sign(Math.sin(uniforms.uTime.value * 5.5)), at.y + 0.05, -0.5), V(0, 0.8, 1), 1, 0.5, 0.025, 0.4);
   if (carry.wasAir && !g.air && g.mode === "ride") splash(at, V(-1, 3, 1.5), 130, 2, 0.05, 1);
   carry.wasAir = g.mode === "ride" && g.air;
   if (riding && r > 0.6) for (let n = 0; n < 4; n++) {
@@ -239,10 +278,7 @@ function animate(dt) {
   const gone = tumbling ? 1 - g.wash / g.washTime : 0, under = tumbling ? smoothstep(0.22, 0.45, gone) * (1 - smoothstep(0.78, 1, gone)) : g.duck ? 0.35 * (carry.dip || 0) : 0;
   $("under").style.opacity = under;
   $("under").style.transform = `rotate(${roll * 25}deg) scale(1.6)`;
-  const sky = SKIES[(g.level - 1) % SKIES.length], k = carry.sky ? damp(0.6, dt) : 1; carry.sky = true;
-  for (const [u, key] of [["uLow", "low"], ["uMid", "mid"], ["uTop", "top"], ["uGlow", "glow"]]) uniforms[u].value.lerp(sky[key], k);
-  uniforms.uCloud.value += (sky.cloud - uniforms.uCloud.value) * k;
-  sprayMat.uniforms.uScale.value = renderer.domElement.height / Math.tan(camera.fov * Math.PI / 360);
+  updateSky(dt);
 }
 
 // ---------- Words on screen ----------
@@ -250,7 +286,7 @@ const touch = navigator.maxTouchPoints > 0;
 if (touch) {
   document.body.classList.add("touch");
   // Stop iPad and phone gestures (zoom, scroll, text magnifier) from interrupting the game.
-  document.addEventListener("touchmove", e => { if (!e.target.closest("#boards")) e.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", e => { if (!e.target.closest("#items, #tabs, #how, #who, aside")) e.preventDefault(); }, { passive: false });
   for (const t of ["gesturestart", "dblclick"]) document.addEventListener(t, e => e.preventDefault());
   // Sound on iPad may only start or resume after a tap.
   document.addEventListener("touchend", () => { if (audio && audio.ctx.state !== "running") audio.ctx.resume(); });
@@ -258,7 +294,7 @@ if (touch) {
 // The two buttons say what they do at each moment.
 function labels() {
   const g = game, ride = g.mode === "ride", out = g.mode === "paddle";
-  $("touch").hidden = !started || !(ride || out);
+  $("touch").hidden = !(ride || out);
   put("main", ride ? (g.air ? "Glide" : "Jump") : "Catch"); $("main").hidden = ride ? g.belly : g.d < LINEUP;
   put("side", ride ? (g.air ? "Flip" : "Turn") : "Duck");
   document.body.classList.toggle("duckNow", out && g.d < LINEUP && !g.duck && whiteWater(g));
@@ -286,19 +322,23 @@ function celebrate(e) {
   if (!calm) $("banner").animate([{ transform: "translate(-50%,-60px) scale(.8)" }, { transform: "translate(-50%,6px) scale(1.05)", offset: 0.6 }, { transform: "translate(-50%,0) scale(1)" }], { duration: 420, easing: "ease-out" });
   if (!good || e.kind === "info") return;
   chime(e.kind);
-  if (calm) return;
-  const count = e.kind === "level" ? 46 : 12 + Math.min(18, e.coins / 3), box = $("banner").getBoundingClientRect();
+  party($("banner"), 12 + Math.min(18, e.coins / 3), false);
+}
+// Coins (and ribbons for big moments) burst out from behind something on screen.
+function party(from, count, big) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = from.getBoundingClientRect(), colors = ["#35d07f", "#ff7d6b", "#69c8ff", "#ffffff"];
   for (let i = 0; i < count; i++) {
-    const s = document.createElement("i"), x = rand(1) * (e.kind === "level" ? 420 : 240), y = 60 + Math.random() * 230;
-    s.className = "bit" + (e.kind === "level" && i % 2 ? " ribbon" : ""); s.style.left = `${box.left + box.width / 2 + rand(box.width / 2)}px`; s.style.top = `${box.top + box.height / 2}px`;
-    if (e.kind === "level" && i % 2) s.style.background = ["#35d07f", "#ff7d6b", "#69c8ff", "#fff"][i % 4 + (i % 8 > 3 ? 0 : 0)] || "#fff";
+    const s = document.createElement("i"), ribbon = big && i % 2, x = rand(big ? 420 : 240), y = 60 + Math.random() * 230;
+    s.className = "bit" + (ribbon ? " ribbon" : ""); s.style.left = `${box.left + box.width / 2 + rand(box.width / 2)}px`; s.style.top = `${box.top + box.height / 2}px`;
+    if (ribbon) s.style.background = colors[(i >> 1) % 4];
     document.body.append(s);
     s.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${x * 0.7}px,${-40 - Math.random() * 40}px) rotate(200deg)`, opacity: 1, offset: 0.35 }, { transform: `translate(${x}px,${y}px) rotate(620deg)`, opacity: 0 }], { duration: 1100 + Math.random() * 600, easing: "cubic-bezier(.2,.6,.5,1)" }).onfinish = () => s.remove();
   }
 }
 function prompt() {
   const g = game;
-  if (g.mode === "shop" || g.mode === "brief") return [];
+  if (g.mode === "menu") return [];
   if (touch) return touchPrompt(g);
   if (g.mode === "crash") return ["Wipeout! You keep your coins"];
   if (g.mode === "wash") return ["Washed back towards the beach"];
@@ -345,61 +385,65 @@ function hud(dt) {
     put(id, `${done >= need ? "✓ " : ""}${words}: ${Math.min(done, need)} of ${need}`);
     $(id).classList.toggle("done", done >= need); $(id).hidden = !need;
   }
-  const brief = game.mode === "brief";
-  if ($("brief").hidden === brief) $("brief").hidden = !brief;
-  if (brief) {
-    put("briefLevel", `Level ${game.level}`); put("briefName", goal.name);
-    put("briefWaves", `Catch ${goal.waves} waves and ride each one to the end`);
-    $("briefTricksRow").hidden = !goal.tricks;
-    put("briefTricks", `Land ${goal.tricks} tricks: flip, grab or glide after a jump`);
-    put("briefPrize", `Finish both to win ${20 * game.level} coins and reach level ${game.level + 1}`.replace("both", goal.tricks ? "both" : "this"));
-    put("briefShop", bestBuy(game) ? "New board available" : "Board shop");
-  }
+  $("openMenu").hidden = game.mode !== "paddle";
   const riding = game.mode === "ride";
   put("barName", riding ? "Wave left" : "Paddle out");
   $("bar").style.transform = `scaleX(${riding ? clamp(1 - game.rideTime / (game.belly ? 9 : SIZES[game.size].time)) : clamp(game.d / LINEUP)})`;
   for (const e of game.events.splice(0)) queue.push(e);
-  // The shop has the screen to itself; celebrations wait until it closes.
-  const shopping = game.mode === "shop";
-  if (!shopping) bannerTime -= dt;
+  // Finishing a level opens the menu, so the party happens there.
+  if (game.mode === "menu") {
+    if (queue.some(e => e.kind === "level")) { chime("level"); party($("result"), 60, true); }
+    queue = []; bannerTime = 0;
+  }
+  bannerTime -= dt;
   // Small news never holds up a celebration.
-  if (!shopping && queue.length && (bannerTime <= 0 || (queue.length > 1 && bannerTime < 1.1))) { const e = queue.shift(); celebrate(e); bannerTime = e.kind === "level" ? 2.8 : e.kind === "info" ? 1.4 : 2.2; }
-  $("banner").style.opacity = shopping ? 0 : clamp(bannerTime * 4);
+  if (queue.length && (bannerTime <= 0 || (queue.length > 1 && bannerTime < 1.1))) { const e = queue.shift(); celebrate(e); bannerTime = e.kind === "info" ? 1.4 : 2.2; }
+  $("banner").style.opacity = clamp(bannerTime * 4);
   const text = JSON.stringify(saveOf(game));
-  if (started && text !== savedText) { savedText = text; try { localStorage.setItem("wave-rider-save", text); } catch {} }
-  drawShop();
+  if (text !== savedText) { savedText = text; try { localStorage.setItem("wave-rider-save", text); } catch {} }
 }
 
-const STATS = ["Speed", "Jump", "Control"];
-let shopKey = "";
-function drawShop() {
-  const open = game.mode === "shop", key = open ? [game.pick, game.coins, game.board, game.owned].join() : "";
-  if (key === shopKey) return;
-  shopKey = key; $("shop").hidden = !open;
-  if (!open) return;
-  $("shopTitle").textContent = "Board shop";
-  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-  $("boards").replaceChildren(...SHOP_ORDER.map(i => {
-    const b = BOARDS[i], owned = game.owned.includes(i), card = make("button", "card" + (i === game.pick ? " picked" : ""));
-    card.append(boardImage(i));
-    card.append(make("b", "", b.name), make("span", "price", i === game.board ? "Using now" : owned ? "Yours" : `${b.price} coins`));
-    b.stats.forEach((v, n) => { const row = make("span", "stat", STATS[n]), bar = make("i"); bar.style.setProperty("--v", v / 5); row.append(bar); card.append(row); });
-    card.addEventListener("click", () => { if (game.pick === i) press("up"); else game.pick = i; held.up = false; });
-    return card;
-  }));
-  $("boards").querySelector(".picked").scrollIntoView({ inline: "center", block: "nearest" });
-  const have = game.owned.includes(game.pick), short = BOARDS[game.pick].price - game.coins;
-  $("buy").textContent = game.pick === game.board ? "You're using this board" : have ? "Use this board" : short > 0 ? `${short} more coins needed` : "Buy this board";
+const actions = { click() { startSound(); } };
+function start() { startSound(); if (game.mode === "menu") play(game); for (const k of KEYS) held[k] = tapped[k] = false; }
+$("play").addEventListener("click", () => { $("play").blur(); start(); });
+$("buy").addEventListener("click", () => { $("buy").blur(); startSound(); if (buyPicked(game)) { chime("trick"); party($("buy"), 16, false); } });
+$("openMenu").addEventListener("click", () => { $("openMenu").blur(); if (game.mode === "paddle") openMenu(game); });
+$("help").addEventListener("click", () => { $("help").blur(); $("how").showModal(); });
+$("gotit").addEventListener("click", () => $("how").close());
+// The name page: your initials appear on the board as you type.
+let typedInitials = false;
+function previewName() {
+  const name = $("nameBox").value;
+  if (!typedInitials) $("initialsBox").value = initialsFrom(name);
+  setInitials(cleanInitials($("initialsBox").value) || initialsFrom(name) || "WR");
+  $("namePreview").replaceChildren(...[12, 14, 15].map(boardImage));
 }
-$("briefStart").addEventListener("click", () => { $("briefStart").blur(); press("up"); held.up = false; });
-$("briefShop").addEventListener("click", () => { $("briefShop").blur(); press("down"); held.down = false; });
-$("openShop").addEventListener("click", () => { $("openShop").blur(); if (!started) begin(); if (game.mode === "paddle" || game.mode === "brief") { game.levelUp = false; openShop(game); } });
-$("buy").addEventListener("click", () => { $("buy").blur(); press("up"); held.up = false; });
-$("go").addEventListener("click", () => { press("down"); held.down = false; });
+function askName() {
+  $("nameBox").value = game.name || ""; $("initialsBox").value = game.initials;
+  typedInitials = !!game.name && game.initials !== initialsFrom(game.name);
+  $("skipName").textContent = game.name ? "Cancel" : "Skip for now";
+  $("who").showModal(); previewName();
+}
+$("nameBox").addEventListener("input", previewName);
+$("initialsBox").addEventListener("input", () => { typedInitials = $("initialsBox").value !== ""; previewName(); });
+$("whoForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!cleanName($("nameBox").value)) return $("nameBox").focus();
+  setName(game, $("nameBox").value, $("initialsBox").value); $("who").close();
+});
+$("skipName").addEventListener("click", () => $("who").close());
+$("who").addEventListener("close", () => { if (game.name === null) setName(game, "", ""); document.activeElement?.blur(); });
+$("player").addEventListener("click", askName);
+if (game.name === null) askName();
+// Drag to turn the surfer around.
+let dragX = 0;
+$("stage").addEventListener("pointerdown", e => { room.drag = true; dragX = e.clientX; try { $("stage").setPointerCapture(e.pointerId); } catch {} });
+$("stage").addEventListener("pointermove", e => { if (room.drag) { room.turn += (e.clientX - dragX) * 0.012; dragX = e.clientX; } });
+for (const t of ["pointerup", "pointercancel"]) $("stage").addEventListener(t, () => { room.drag = false; room.turn = Math.atan2(Math.sin(room.turn), Math.cos(room.turn)); });
 
 let bank = 0;
 function advance(dt, draw = true) {
-  if (started) {
+  {
     bank += dt;
     while (bank >= 1 / 120) {
       const input = {};
@@ -409,7 +453,7 @@ function advance(dt, draw = true) {
       bank -= 1 / 120;
     }
   }
-  animate(dt); hud(dt); if (touch) labels(); mixSound();
+  animate(dt); hud(dt); if (!$("who").open) setInitials(initialsOf(game)); drawMenu(game, actions); if (touch) labels(); mixSound();
   if (draw) renderer.render(scene, camera);
 }
 let last = performance.now(), running = true;

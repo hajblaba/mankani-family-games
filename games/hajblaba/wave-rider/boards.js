@@ -10,7 +10,28 @@ function flower(c, x, y, r, color, turn) {
   for (let i = 0; i < 5; i++) { c.rotate(Math.PI * 0.4); c.beginPath(); c.ellipse(0, -r * 0.55, r * 0.36, r * 0.52, 0, 0, 7); c.fill(); }
   c.fillStyle = "#f6c945"; c.beginPath(); c.arc(0, 0, r * 0.17, 0, 7); c.fill(); c.restore();
 }
+// The player's initials, painted across the board.
+let initials = "WR";
+function letters(c, y, size, color, edge, font = "italic 900") {
+  c.save(); c.translate(W / 2, y); c.scale(1, 1.2); c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+  c.font = `${font} ${size}px "Avenir Next Condensed", Futura, "Arial Narrow", sans-serif`;
+  const fit = Math.min(1, 176 / c.measureText(initials).width); c.scale(fit, fit);
+  if (edge) { c.strokeStyle = edge; c.lineWidth = size * 0.13; c.strokeText(initials, 0, 0); }
+  c.fillStyle = color; c.fillText(initials, 0, 0); c.restore();
+}
 const ART = {
+  mine(c) { fade(c, "#f7f4ea", "#f7f4ea"); band(c, 0, 210, "#f2792b"); band(c, 226, 14, "#0f7d8c"); band(c, 800, 224, "#0f7d8c"); band(c, 770, 14, "#f2792b"); letters(c, 500, 190, "#0b2f45"); },
+  stripes(c) { fade(c, "#ffd76a", "#ffd76a"); ["#e4573d", "#f7f1e0", "#1c6f8a"].forEach((k, i) => { c.fillStyle = k; c.fillRect(52 + i * 54, 0, 44, H); }); c.fillStyle = "#0b2f45"; c.beginPath(); c.ellipse(128, 440, 112, 134, 0, 0, 7); c.fill(); letters(c, 446, 150, "#ffd76a"); },
+  night(c) {
+    fade(c, "#0a1230", "#1b2c66", "#0f6d80", "#0a1230"); const r = rng(23);
+    for (let i = 0; i < 150; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.7})`; c.beginPath(); c.arc(r() * W, r() * H, 1 + r() * 2.4, 0, 7); c.fill(); }
+    c.save(); c.shadowColor = "#4df3ff"; c.shadowBlur = 42; letters(c, 470, 185, "#dffcff", "#22c7dd"); c.restore(); band(c, 720, 8, "#22c7dd"); band(c, 742, 4, "#22c7dd");
+  },
+  champion(c) {
+    fade(c, "#7a1020", "#b01c30", "#5c0a18"); for (const x of [30, 214]) { c.fillStyle = "#e9bd55"; c.fillRect(x, 0, 12, H); }
+    path(c, [[70, 300], [60, 210], [98, 250], [128, 190], [158, 250], [196, 210], [186, 300]], "#f3cd6a"); band(c, 0, 0, "#000");
+    letters(c, 460, 185, "#f8dc8c", "#4a0712"); for (let i = 0; i < 3; i++) path(c, [[60, 690 + i * 60], [128, 640 + i * 60], [196, 690 + i * 60], [196, 712 + i * 60], [128, 662 + i * 60], [60, 712 + i * 60]], "#e9bd55");
+  },
   foam(c) { fade(c, "#dfeaea", "#dfeaea"); band(c, 260, 60, "#2f7f8c"); band(c, 335, 14, "#2f7f8c"); },
   fish(c) { fade(c, "#f3cf63", "#efb93f"); band(c, 560, 60, "#b8402a"); band(c, 630, 60, "#e2762f"); band(c, 700, 60, "#f6ead0"); },
   short(c) { fade(c, "#f3f1ea", "#f3f1ea"); path(c, [[0, 250], [W, 130], [W, 210], [0, 330]], "#c23b2c"); path(c, [[0, 350], [W, 230], [W, 250], [0, 370]], "#1d2c3a"); },
@@ -76,7 +97,11 @@ const ART = {
 };
 // Artwork, length, width, and nose shape (small is round, large is pointed).
 export const LOOKS = [["foam", 1.12, 1.12, 0.5], ["fish", 0.92, 1.12, 0.52], ["short", 1, 1, 0.64], ["carbon", 1, 0.96, 0.7], ["sunset", 1.3, 1.08, 0.4], ["wave", 1.08, 1.06, 0.5],
-  ["hibiscus", 1.18, 1.05, 0.46], ["checker", 0.98, 1.03, 0.6], ["flame", 1, 0.98, 0.68], ["shark", 1.04, 1, 0.7], ["galaxy", 1.02, 0.98, 0.66], ["gold", 1.1, 0.98, 0.74]];
+  ["hibiscus", 1.18, 1.05, 0.46], ["checker", 0.98, 1.03, 0.6], ["flame", 1, 0.98, 0.68], ["shark", 1.04, 1, 0.7], ["galaxy", 1.02, 0.98, 0.66], ["gold", 1.1, 0.98, 0.74],
+  ["mine", 1.12, 1.12, 0.5], ["stripes", 1.12, 1.08, 0.48], ["night", 1.03, 1.02, 0.62], ["champion", 1.06, 1.02, 0.64]];
+export const PERSONAL = [12, 13, 14, 15];
+export const paintedInitials = () => initials;
+export function setInitials(text) { if (text === initials) return; initials = text; for (const k of PERSONAL) delete pictures[k]; }
 const halfWidth = (kind, t) => 0.262 * LOOKS[kind][2] * Math.pow(Math.sin(Math.PI * Math.min(1, 0.09 + t * 0.91)), LOOKS[kind][3]) * (1 - 0.1 * t);
 const pictures = [];
 function picture(kind) {
