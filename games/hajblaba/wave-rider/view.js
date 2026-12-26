@@ -1,7 +1,8 @@
 // Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
 import * as THREE from "./vendor/three.module.min.js";
-import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js";
-import { createSurfer, LOOKS } from "./surfer.js";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=3";
+import { boardImage } from "./boards.js?v=3";
+import { createSurfer } from "./surfer.js?v=3";
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -22,8 +23,8 @@ addEventListener("keydown", e => {
 addEventListener("keyup", e => { if (NAMES[e.key]) held[NAMES[e.key]] = false; });
 addEventListener("blur", () => { for (const k in held) held[k] = false; });
 for (const b of document.querySelectorAll("#touch button")) {
-  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.k); });
-  for (const t of ["pointerup", "pointercancel"]) b.addEventListener(t, () => { held[b.dataset.k] = false; });
+  b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(b.dataset.k); });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, () => { held[b.dataset.k] = false; });
   b.addEventListener("contextmenu", e => e.preventDefault());
 }
 function begin() { started = true; $("start").hidden = true; $("hud").hidden = false; startSound(); }
@@ -105,7 +106,7 @@ const heading = (forward, up) => { const x = forward.clone().normalize(), z = V(
 
 function animate(dt) {
   const g = game, riding = g.mode === "ride" || g.mode === "crash", tumbling = g.mode === "crash" || g.mode === "wash", W = uniforms.uWaves.value;
-  uniforms.uTime.value += dt;
+  uniforms.uTime.value += dt * (g.mode === "paddle" ? Math.max(0.35, g.slow ?? 1) : 1);
   if (g.mode !== carry.mode) {
     if (g.mode === "ride") { carry.z0 = -g.caught; carry.ride = 0; }
     if (g.mode === "crash") splash(at.clone().add(V(0, 0.4, 0)), V(1, 5, 2), 420, 3.6, 0.09, 1.7);
@@ -129,7 +130,9 @@ function animate(dt) {
   });
 
   // Where the board touches the water.
-  let forward = V(0, 0, -1), up, water, name = g.duck ? "duck" : "prone";
+  // Out past the breaking waves you sit and wait, then turn to face the beach when a wave comes.
+  const coming = !riding && g.d >= LINEUP ? nextWave(g) : null, gap = coming ? coming.x - g.d : 99, waiting = g.mode === "paddle" && g.d >= LINEUP && !g.duck;
+  let forward = V(0, 0, riding || waiting ? 1 : -1), up, water, name = g.duck ? "duck" : waiting && gap > 24 ? "sit" : "prone";
   const wave = waveAt(0, 0), height = riding ? carve(g.phase) : 0, tilt = riding ? Math.sin(g.phase) * (g.air ? 0.5 : 1) : 0;
   const p = riding ? (wave.z + wave.front * (0.9 + 0.35 * Math.cos(g.phase))) * r : 0;
   water = surface(0, p);
@@ -145,7 +148,7 @@ function animate(dt) {
   if (g.duck || (carry.dip || 0) > 0.01) { carry.dip = (carry.dip || 0) + ((g.duck ? 1 : 0) - (carry.dip || 0)) * damp(8, dt); at.y = water.y - 0.07 - 0.75 * carry.dip; }
   if (g.mode === "wash") name = "tumble";
   if (tumbling) { at.y += 0.75 - 0.7 * Math.sin(Math.PI * clamp(1 - g.wash / g.washTime)); at.z += 0.9; }
-  turn.slerp(heading(forward, up), carry.cut ? 1 : damp(g.air ? 6 : 12, dt));
+  turn.slerp(heading(forward, up), carry.cut ? 1 : damp(g.air ? 6 : waiting ? 4 : 12, dt));
   surfer.group.position.copy(at); surfer.group.quaternion.copy(turn);
   // Flips turn around the middle of the body, not the board.
   const f = g.air && g.flip ? g.flip.t : 0, angle = f * f * (3 - 2 * f) * Math.PI * 2 * (g.flip ? g.flip.dir : 1);
@@ -176,6 +179,7 @@ function animate(dt) {
   // Camera: low behind you while paddling, then beside you in front of the wave.
   const H = riding ? SIZES[g.size].h : 0, tall = camera.aspect < 1 ? 1.35 : 1;
   const wantCam = V(1.5, 1.7 + water.y * 0.75, 5.4 * tall).lerp(V(3.4, 1.25 + H * 0.28 + (g.y || 0) * 0.35, water.z + (4.5 + H * 0.62) * tall), r);
+  if (waiting) wantCam.set(2.3, 1.5 + water.y * 0.8, 5.2 * tall + water.z);
   const wantLook = V(0, 0.7 + water.y * 0.6, -7).lerp(V(-0.9, at.y * 0.8 + 0.75, water.z - 0.6), r);
   wantCam.y = Math.max(wantCam.y, surface(wantCam.x, wantCam.z).y + 0.9, surface(wantCam.x, wantCam.z - 1.5).y + 0.7);
   const follow = carry.cut ? 1 : damp(riding ? 5 : 6, dt);
@@ -195,7 +199,24 @@ function animate(dt) {
 }
 
 // ---------- Words on screen ----------
-const touch = matchMedia("(pointer: coarse)").matches, ARROW = { up: "↑", down: "↓", left: "←", right: "→" };
+const touch = navigator.maxTouchPoints > 0;
+if (touch) {
+  document.body.classList.add("touch");
+  // Stop iPad and phone gestures (zoom, scroll, text magnifier) from interrupting the game.
+  document.addEventListener("touchmove", e => { if (!e.target.closest("#boards")) e.preventDefault(); }, { passive: false });
+  for (const t of ["gesturestart", "dblclick"]) document.addEventListener(t, e => e.preventDefault());
+  // Sound on iPad may only start or resume after a tap.
+  document.addEventListener("touchend", () => { if (audio && audio.ctx.state !== "running") audio.ctx.resume(); });
+}
+// The touch buttons say what they do at each moment.
+function labels() {
+  const g = game, ride = g.mode === "ride";
+  put("upWord", !ride ? (g.d >= LINEUP ? "Catch" : "Paddle") : g.belly ? "" : g.air ? "Glide" : "Jump");
+  put("downWord", ride ? (g.air ? "Grab" : "") : "Duck");
+  put("leftWord", !ride ? "" : g.air ? "Flip" : "Turn"); put("rightWord", !ride ? "" : g.air ? "Flip" : "Turn");
+  $("touch").hidden = !started || g.mode === "shop";
+}
+const ARROW = { up: "↑", down: "↓", left: "←", right: "→" };
 let shown = "", toastTime = 0;
 function prompt() {
   const g = game;
@@ -209,8 +230,9 @@ function prompt() {
       return [["up"], "Hold to paddle out"];
     }
     const c = catchable(g);
+    if (c && c.x - g.d > 0) return [["up"], "Press now!"];
     if (c) return [["up"], `Catch it now! ${SIZES[c.size].name} wave, ${SIZES[c.size].coins} coins`];
-    return w && w.x - g.d < 60 ? [["up"], `${SIZES[w.size].name} wave coming. Hold to catch it`, ["down"], "Duck under it"] : ["Wait here for a wave"];
+    return ["Wait for the wave to reach the green, then press", ["up"]];
   }
   if (g.belly) { const n = BELLY_WAVES - g.rides; return [["left", "right"], `Turn. You stand up after ${n} more ${n > 1 ? "waves" : "wave"}`]; }
   if (g.air) return g.gliding ? [["left", "right"], "Flip while you glide"] : [["left", "right"], "Flip", ["up"], "Glide", ["down"], "Grab"];
@@ -230,6 +252,14 @@ function hud(dt) {
       return s;
     }).filter(n => n.textContent));
   }
+  // The catch meter: the wave slides towards you, and green means press up.
+  const next = game.mode === "paddle" && game.d >= LINEUP ? nextWave(game) : null, near = next && next.x - game.d < 48;
+  $("catch").hidden = !near;
+  if (near) {
+    $("wave").style.left = `${clamp((48 - (next.x - game.d)) / 48.5) * 100}%`;
+    put("catchName", `${SIZES[next.size].name} wave, ${SIZES[next.size].coins} coins`);
+  }
+  document.body.classList.toggle("now", !!catchable(game));
   put("coins", String(game.coins)); const goal = levelInfo(game.level);
   put("level", `Level ${game.level}: ${goal.name}`);
   put("goal", `Waves ${Math.min(game.wavesDone, goal.waves)}/${goal.waves}` + (goal.tricks ? `, tricks ${Math.min(game.tricksDone, goal.tricks)}/${goal.tricks}` : ""));
@@ -253,18 +283,20 @@ function drawShop() {
   if (!open) return;
   $("shopTitle").textContent = game.levelUp ? `Level ${game.level}: ${levelInfo(game.level).name}` : "Board shop";
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-  $("boards").replaceChildren(...BOARDS.map((b, i) => {
-    const owned = game.owned.includes(i), [base, band, long, wide] = LOOKS[i], card = make("button", "card" + (i === game.pick ? " picked" : "")), h = 150 * long, w = 21 * wide;
-    card.innerHTML = `<svg viewBox="-40 -88 80 176" aria-hidden="true"><path d="M0 ${-h / 2} C${w * 1.1} ${-h / 4} ${w * 1.15} ${h / 5} ${w * 0.45} ${h / 2} L${-w * 0.45} ${h / 2} C${-w * 1.15} ${h / 5} ${-w * 1.1} ${-h / 4} 0 ${-h / 2}Z" fill="${base}"/><path d="M0 ${-h / 2 + 3}V${h / 2}" stroke="${band}" stroke-width="1.5"/><path d="M${-w * 0.7} ${-h / 6}H${w * 0.7}" stroke="${band}" stroke-width="6"/></svg>`;
+  $("boards").replaceChildren(...SHOP_ORDER.map(i => {
+    const b = BOARDS[i], owned = game.owned.includes(i), card = make("button", "card" + (i === game.pick ? " picked" : ""));
+    card.append(boardImage(i));
     card.append(make("b", "", b.name), make("span", "price", i === game.board ? "Using now" : owned ? "Yours" : `${b.price} coins`));
     b.stats.forEach((v, n) => { const row = make("span", "stat", STATS[n]), bar = make("i"); bar.style.setProperty("--v", v / 5); row.append(bar); card.append(row); });
     card.addEventListener("click", () => { if (game.pick === i) press("up"); else game.pick = i; held.up = false; });
     return card;
   }));
+  $("boards").querySelector(".picked").scrollIntoView({ inline: "center", block: "nearest" });
   const have = game.owned.includes(game.pick), short = BOARDS[game.pick].price - game.coins;
   $("buy").textContent = game.pick === game.board ? "You're using this board" : have ? "Use this board" : short > 0 ? `${short} more coins needed` : "Buy this board";
 }
 $("openShop").addEventListener("click", () => { $("openShop").blur(); if (!started) begin(); if (game.mode === "paddle") { game.levelUp = false; openShop(game); } });
+$("buy").addEventListener("click", () => { $("buy").blur(); press("up"); held.up = false; });
 $("go").addEventListener("click", () => { press("down"); held.down = false; });
 
 let bank = 0;
@@ -278,7 +310,7 @@ function advance(dt) {
       bank -= 1 / 120;
     }
   }
-  animate(dt); hud(dt); mixSound();
+  animate(dt); hud(dt); if (touch) labels(); mixSound();
   renderer.render(scene, camera);
 }
 let last = performance.now(), running = true;
@@ -291,7 +323,6 @@ function loop(now) {
   if (slow > 40 && quality > 0.7) { quality *= 0.8; slow = 0; resize(); }
   requestAnimationFrame(loop);
 }
-if (touch) $("touch").hidden = false;
 requestAnimationFrame(loop);
 $("loading").hidden = true;
 // Used by the automatic tests.

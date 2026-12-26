@@ -10,12 +10,15 @@ const SIZES = [
   { name: "Monster", h: 5.4, coins: 60, time: 24 },
 ];
 // Better boards paddle faster, jump higher, flip quicker and forgive messy landings.
+// Speed, jump and control go from 1 to 5. Only add new boards at the end: saved games remember them by position.
+const board = (name, price, speed, jump, control) => ({ name, price, stats: [speed, jump, control],
+  paddle: 4.5 + 0.6 * speed, jump: 0.6 * (jump - 1), glide: 1 + 0.28 * jump, flip: 0.74 - 0.056 * control, safe: 0.21 + 0.042 * control });
 const BOARDS = [
-  { name: "Foam board", price: 0, paddle: 5, jump: 0, flip: 0.7, safe: 0.25, glide: 1.3, stats: [1, 1, 1] },
-  { name: "Fish", price: 150, paddle: 6, jump: 0.7, flip: 0.62, safe: 0.32, glide: 1.6, stats: [3, 2, 2] },
-  { name: "Shortboard", price: 500, paddle: 6.5, jump: 1.6, flip: 0.54, safe: 0.36, glide: 1.9, stats: [3, 4, 3] },
-  { name: "Carbon pro", price: 1200, paddle: 7.5, jump: 2.4, flip: 0.46, safe: 0.42, glide: 2.4, stats: [5, 5, 5] },
+  board("Foam board", 0, 1, 1, 1), board("Retro fish", 150, 2, 2, 2), board("Shortboard", 500, 3, 3, 3), board("Carbon pro", 1200, 5, 4, 4),
+  board("Sunset longboard", 80, 2, 1, 2), board("Great wave", 300, 3, 2, 2), board("Hibiscus", 400, 2, 3, 3), board("Checkerboard", 650, 3, 4, 3),
+  board("Flame", 800, 4, 4, 3), board("Tiger shark", 1000, 4, 4, 4), board("Galaxy", 1800, 5, 5, 4), board("Gold", 3000, 5, 5, 5),
 ];
+const SHOP_ORDER = BOARDS.map((b, i) => i).sort((a, b) => BOARDS[a].price - BOARDS[b].price);
 // To finish a level: ride this many waves to the end and land this many tricks.
 // "mix" is the chance of a small wave, then of a small or big one.
 const LEVELS = [
@@ -82,8 +85,13 @@ function stepPaddle(g, input, dt) {
   g.duck = !!input.down;
   if (g.duck) g.d = Math.min(LINEUP, g.d + 1.5 * dt);
   else if (input.up) g.d = Math.min(LINEUP, g.d + BOARDS[g.board].paddle * dt);
-  moveWaves(g, dt);
-  const w = input.up && !g.duck && catchable(g);
+  // Time slows down while you can catch a wave. Before your first ride, the wave waits for you.
+  const ready = catchable(g), gap = ready ? ready.x - g.d : 0;
+  g.slow = !ready || input.up || g.duck ? 1 : g.rides || g.coins ? 0.55 : gap > 5 ? 0.7 : 0;
+  moveWaves(g, dt * g.slow);
+  // Pressing up a moment too early still counts.
+  g.wantCatch = input.up ? 0.6 : (g.wantCatch || 0) - dt;
+  const w = g.wantCatch > 0 && !g.duck && catchable(g);
   if (w) return startRide(g, w);
   for (const w of g.waves) {
     if (w.hit || w.x - g.d > (isBroken(w) ? 1 : -0.5)) continue;
@@ -106,7 +114,7 @@ function surfaceAgain(g) {
 }
 
 function startRide(g, wave) {
-  Object.assign(g, { mode: "ride", size: wave.size, caught: wave.x - g.d, rideTime: 0, phase: 0, air: false, belly: !standing(g),
+  Object.assign(g, { mode: "ride", wantCatch: 0, slow: 1, size: wave.size, caught: wave.x - g.d, rideTime: 0, phase: 0, air: false, belly: !standing(g),
     y: 0, vy: 0, airTime: 0, glide: 1, gliding: false, glideTime: 0, flip: null, flips: [], grab: false,
     grabTime: 0, wantJump: 0, wantFlip: 0, turn: 0, turnWait: 0 });
   say(g, `${SIZES[wave.size].name} wave`, SIZES[wave.size].coins);
@@ -190,7 +198,7 @@ function finishRide(g) {
   }
   startPaddle(g, 44);
   // Visit the shop after each level, and the first time you can afford a new board.
-  const next = BOARDS.findIndex((b, i) => !g.owned.includes(i) && i > g.offered && b.price <= g.coins);
+  const next = SHOP_ORDER.filter(i => !g.owned.includes(i) && BOARDS[i].price > BOARDS[g.offered].price && BOARDS[i].price <= g.coins).pop() || 0;
   if (next > 0) g.offered = next;
   if (g.levelUp || next > 0) openShop(g, next > 0 ? next : g.board);
 }
@@ -199,8 +207,8 @@ function openShop(g, pick = g.board) {
   g.pick = pick;
 }
 function stepShop(g, fresh) {
-  if (fresh.left) g.pick = (g.pick + BOARDS.length - 1) % BOARDS.length;
-  if (fresh.right) g.pick = (g.pick + 1) % BOARDS.length;
+  const move = (fresh.right ? 1 : 0) - (fresh.left ? 1 : 0), n = SHOP_ORDER.length;
+  if (move) g.pick = SHOP_ORDER[(SHOP_ORDER.indexOf(g.pick) + move + n) % n];
   if (fresh.up) {
     const b = BOARDS[g.pick];
     if (!g.owned.includes(g.pick)) {
