@@ -45,6 +45,17 @@ h1{flex:1;margin:0;font:italic 900 clamp(26px,4.6vw,50px)/1 "Avenir Next Condens
 #center{grid-area:stage;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px}
 #stage{flex:1;width:100%;min-height:0;touch-action:none;cursor:grab}
 #stage:active{cursor:grabbing}
+#username{width:min(270px,60vw);padding:7px 14px;border:3px solid #ffd34d;border-radius:22px;background:#10204ae6;color:#fff;font:900 20px/1.2 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;text-align:center}
+#username::placeholder{color:#c9d6ee;opacity:1}
+#username:focus{outline:3px solid #39e08b;background:#fff;color:#17233d}
+#username:focus::placeholder{color:#5c6680}
+#mine{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 16px;padding:9px 16px;border-radius:16px;background:#10204ae6;font-weight:800}
+#mine[hidden]{display:none}
+#initials{width:84px;margin-left:6px;padding:5px 8px;border:3px solid #ffd34d;border-radius:10px;background:#fff;color:#17233d;font:900 20px/1.2 ui-rounded,system-ui,sans-serif;text-align:center;text-transform:uppercase}
+#initials:focus{outline:3px solid #39e08b}
+#colors{display:flex;gap:7px}
+#menu .swatch{width:32px;height:32px;padding:0;border:3px solid #ffffff66;border-radius:50%}
+#menu .swatch[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px #39e08b}
 #result{max-width:100%;padding:8px 20px;border-radius:16px;background:#e2572b;text-align:center;box-shadow:0 5px 0 #9c3110;font-size:15px}
 #result b{display:block;font-size:24px;line-height:1.2}
 aside{grid-area:side;width:236px;align-self:start;padding:16px 18px;border-radius:18px;background:#10204ae0}
@@ -79,6 +90,7 @@ aside{width:auto;padding:9px 13px}aside p{display:none}#stats{grid-template-colu
 .item{flex-basis:104px}.item img,.item .icon{width:56px;height:56px}.item b{font-size:13px}
 #go{width:auto;flex-direction:row;padding-bottom:6px}#go button{flex:1}#play{font-size:28px;padding:11px}#buy{font-size:16px}}
 @media(max-height:520px) and (orientation:landscape){
+#username{font-size:16px;padding:3px 12px}#center{gap:4px}
 #menu{gap:7px;padding-top:8px;padding-bottom:6px}.round,.coins{height:36px}.round{width:36px;font-size:16px}.coins{font-size:17px}.coin{width:24px;height:24px}h1{font-size:25px}
 #tabs{grid-template-columns:repeat(3,64px);grid-auto-rows:66px;gap:8px}.tab b{font-size:11px;padding:1px 0}.new{width:19px;height:19px;font-size:13px;line-height:19px;bottom:2px;right:2px}.icon{font-size:26px}
 aside{width:176px;padding:8px 12px}aside p{display:none}#stats{gap:4px}.stat{font-size:13px}.bar{height:7px;margin-top:1px}
@@ -107,13 +119,14 @@ aside{width:176px;padding:8px 12px}aside p{display:none}#stats{gap:4px}.stat{fon
     <div class="coins"><span class="coin" aria-hidden="true"></span><b id="wallet"></b><span class="sr">coins</span></div>
   </header>
   <div id="tabs" role="group" aria-label="Gear"></div>
-  <div id="center"><div id="result" hidden><b id="title"></b><span id="msg"></span></div><div id="stage"></div></div>
+  <div id="center"><label id="tag"><span class="sr">Your username</span><input id="username" maxlength="14" placeholder="Type your username" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><div id="result" hidden><b id="title"></b><span id="msg"></span></div><div id="stage"></div>
+    <div id="mine" hidden><label>Initials <input id="initials" maxlength="6" placeholder="ME" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><div id="colors" role="group" aria-label="Suit colors"></div></div></div>
   <aside><div id="stats"></div><p>Best score <b id="best"></b></p></aside>
   <div id="shop" role="group" aria-label="Choose an item"></div>
   <div id="go"><button id="buy" hidden></button><button id="play">Drop in!</button></div>
 </div>
 <dialog id="how"><h2>How to play</h2>
-  <ul><li><b>Steer</b> with left and right. Up goes faster, down brakes.</li><li><b>Boost:</b> ride over the green arrows before a jump to go much higher.</li><li><b>Jump:</b> hold Space to crouch, let go to pop.</li><li><b>Tricks:</b> in the air, hold left or right to spin, up or down to flip, Space to grab. Let go and your skier finishes the trick.</li><li><b>Perfect landing:</b> tap Space just before you touch down.</li><li><b>On a phone:</b> use the stick and the Jump button.</li><li><b>Style:</b> cooler clothes earn you extra coins.</li></ul>
+  <ul><li><b>Steer</b> with left and right. Up goes faster, down brakes.</li><li><b>Drift:</b> hold down while you steer, then let go for points and a boost.</li><li><b>Boost:</b> ride over the green arrows before a jump to go much higher.</li><li><b>Jump:</b> hold Space to crouch, let go to pop.</li><li><b>Tricks:</b> in the air, hold left or right to spin, up or down to flip, Space to grab. Let go and your skier finishes the trick.</li><li><b>Perfect landing:</b> tap Space just before you touch down.</li><li><b>On a phone:</b> use the stick and the Jump button.</li><li><b>Style:</b> cooler clothes earn you extra coins.</li><li><b>Hot chocolate:</b> score over 15,000 points and someone in the village brings you one.</li><li><b>My Suit:</b> open Suit to add your own initials and colors.</li></ul>
   <button id="gotit">Got it</button></dialog>
 <div id="pad" hidden><div id="stick" aria-label="Steer and spin"><div id="knob"></div></div><button id="bj">Jump</button></div>
 <script src="three.min.js"></script>
@@ -139,6 +152,7 @@ const GEAR = {
     { name: "Dino Suit",    price: 500,  style: 5, top: "#46b562", trim: "#d8f26b", pants: "#2c8044", art: "spots" },
     { name: "Thunderbolt",  price: 900,  style: 6, top: "#5b2ec9", trim: "#ffe14d", pants: "#2b1666", art: "bolt" },
     { name: "Rainbow Rider", price: 1500, style: 8, top: "#ffffff", trim: "#ff4f93", pants: "#2378d8", art: "rainbow" },
+    { name: "My Suit",      price: 0,    style: 2, art: "initials", mine: true }, // the player picks the initials and colours
   ],
   gloves: [
     { name: "Red Mitts",    price: 0,   style: 0, color: "#e2572b" },
@@ -169,6 +183,15 @@ const GEAR = {
     { name: "Disco",         price: 500, style: 3, icon: "🕺" },
   ],
 };
+const MY_COLORS = [
+  { name: "Blue and gold",   top: "#1f5fd0", trim: "#ffd34d", pants: "#17305f" },
+  { name: "Red and white",   top: "#d6293e", trim: "#ffffff", pants: "#4a1020" },
+  { name: "Green and white", top: "#1f9d57", trim: "#ffffff", pants: "#114a2c" },
+  { name: "Purple and mint", top: "#7a3fd6", trim: "#8dffd9", pants: "#321a66" },
+  { name: "Pink and navy",   top: "#ff8cc6", trim: "#1b2452", pants: "#1b2452" },
+  { name: "Black and lime",  top: "#252a3a", trim: "#c4f442", pants: "#12151f" },
+];
+const MY_SUIT = GEAR.suit.find(g => g.mine), cleanInitials = t => [...String(t ?? "").toUpperCase().replace(/[^\p{L}\p{N}]/gu, "")].slice(0, 3).join("");
 const TABS = { skis: "Skis", suit: "Suit", gloves: "Gloves", goggles: "Goggles", helmet: "Headgear", emote: "Emote" };
 const GRAVITY = 1400, POP = 560, FLIP_SPEED = 7, SPIN_SPEED = 7.6, MAX_LIFT = 1500, TOP_SPEED = 1280, STEEP = 0.42, BOOST = 1500, MAX_COMBO = 10;
 const SECTIONS = [
@@ -178,7 +201,7 @@ const SECTIONS = [
   { name: "Powder Forest", from: 27600, to: 34200, goal: "Get through without a crash", need: 1 },
   { name: "Giant Kickers", from: 34200, to: 50000, goal: "Land 2 flips",                need: 2 },
 ];
-const GATE = 51600, GOAL_POINTS = 1500, GOAL_COINS = 40;
+const GATE = 51600, GOAL_POINTS = 1500, GOAL_COINS = 40, TREAT_SCORE = 15000; // score more than this for a hot chocolate in the village
 
 // ---------- Saved progress ----------
 const KEY = "airtime-alps-v1";
@@ -190,10 +213,17 @@ try {
 for (const c in GEAR) if (c !== "skis") { // outfits are new, so older saves may not have them
   save.wear = { ...save.wear }; save.got = { ...save.got };
   if (!Array.isArray(save.got[c])) save.got[c] = [0];
+  GEAR[c].forEach((g, i) => { if (g.mine && !save.got[c].includes(i)) save.got[c].push(i); });
   if (!GEAR[c][save.wear[c]] || !save.got[c].includes(save.wear[c])) save.wear[c] = 0;
 }
 const owned = c => c === "skis" ? save.owned : save.got[c], worn = c => c === "skis" ? save.ski : save.wear[c];
 const putOn = (c, i) => { if (c === "skis") save.ski = i; else save.wear[c] = i; };
+save.mine = { text: cleanInitials(save.mine?.text), color: MY_COLORS[save.mine?.color] ? save.mine.color : 0 };
+const cleanName = t => [...String(t ?? "").replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, 14).join("").trim();
+save.name = cleanName(save.name);
+const hey = text => save.name ? text + ", " + save.name : text; // adds the player's name
+const colorMySuit = () => { const { top, trim, pants } = MY_COLORS[save.mine.color]; Object.assign(MY_SUIT, { top, trim, pants }); };
+colorMySuit();
 let trying = null; // something from the shop that you're trying on
 const shown = c => GEAR[c][trying && trying.c === c ? trying.i : worn(c)];
 const style = () => Object.keys(GEAR).reduce((n, c) => n + (GEAR[c][worn(c)].style || 0), 0);
@@ -261,9 +291,9 @@ let p, mode = "menu", flash = null, endTimer = 0, bits = [], score, combo, combo
 const key = { left: false, right: false, up: false, down: false, jump: false };
 function newRun() {
   buildCourse();
-  p = { x: 0, s: 0, vs: 0, q: 0, y: ground(0, 0), v: 380, vx: 0, vy: 0, a: slope(0, 0), grounded: true, rail: null, air: 0, flip: 0, spin: 0, grab: 0, turn: 0, wall: false, charge: 0, wantPop: 0, tapped: 9, squash: 0, safe: 0, hold: 0 };
+  p = { x: 0, s: 0, vs: 0, q: 0, y: ground(0, 0), v: 380, vx: 0, vy: 0, a: slope(0, 0), grounded: true, rail: null, air: 0, flip: 0, spin: 0, grab: 0, turn: 0, wall: false, charge: 0, wantPop: 0, tapped: 9, squash: 0, safe: 0, hold: 0, drift: 0, driftGap: 0, slip: 0, skid: 0 };
   score = 0; combo = 1; comboLeft = 0; runCoins = 0; part = 0; bestTrick = 0; goals = SECTIONS.map(() => ({ n: 0, done: false, crashed: false }));
-  flash = null; bits = []; letGo(); snapCamera = true;
+  treat = null; flash = null; bits = []; letGo(); snapCamera = true;
 }
 const ski = () => SKIS[save.ski];
 const say = (text, t = 1.4, sub = "") => { flash = { text, t, sub }; };
@@ -282,12 +312,18 @@ function goal(i, n = 1) {
   g.n += n;
   if (g.n >= SECTIONS[i].need) { g.done = true; score += GOAL_POINTS; pay(GOAL_COINS); toast = { text: "Goal done! +" + GOAL_POINTS, t: 2.4 }; play("goal"); }
 }
-let toast = null;
+let toast = null, treat = null;
+// Hold down while steering to drift. Letting go pays points and gives a little boost.
+function endDrift() {
+  const t = Math.min(p.drift, 3); p.drift = p.skid = 0; if (t < 0.4) return;
+  p.v = Math.min(TOP_SPEED, p.v + 80 + t * 130); p.slip = 0.4; award(80 + t * 260, t > 1.8 ? "Mega Drift" : "Drift"); play("drift");
+}
 function takeOff(vx, vy, vs = p.vs) {
+  if (p.drift) endDrift();
   Object.assign(p, { grounded: false, rail: null, vx, vy: Math.max(-MAX_LIFT, vy), vs, air: 0, flip: 0, spin: 0, grab: 0, hold: 0, wall: false, late: 0.14 });
 }
 function crash(why) {
-  mode = "crash"; endTimer = 1.3; p.grounded = false; p.rail = null; p.vy = -260; p.vx *= 0.4; combo = 1; comboLeft = 0; goals[part].crashed = true;
+  mode = "crash"; endTimer = 1.3; p.drift = p.skid = 0; p.grounded = false; p.rail = null; p.vy = -260; p.vx *= 0.4; combo = 1; comboLeft = 0; goals[part].crashed = true;
   say("Wipeout!", 1.6, why); puff(50, 260); play("crash");
 }
 function getUp() {
@@ -306,7 +342,7 @@ function land() {
   const g = slope(p.x, p.s), m = across(p.x, p.s), n = Math.hypot(1, m), small = p.air < 0.3;
   p.y = ground(p.x, p.s);
   const miss = small ? 0 : Math.max(off(p.flip, TAU), off(p.spin, Math.PI));
-  if (miss > 1) return crash("Let go earlier so your skier can finish the trick.");
+  if (miss > 1 && mode === "play") return crash("Let go earlier so your skier can finish the trick.");
   const vyDown = p.vy - p.vx * Math.tan(g);
   p.q = clamp((p.vs + vyDown * m) / n, -900, 900); if (Math.abs(m) < 0.3) p.q = p.vs;
   p.v = Math.min(TOP_SPEED, Math.max(260, p.vx * Math.cos(g) + (Math.abs(m) < 0.3 ? p.vy * Math.sin(g) : p.vx * Math.tan(g) * Math.sin(g))));
@@ -346,7 +382,7 @@ function step(dt) {
     if ((endTimer -= dt) <= 0) getUp();
     return;
   }
-  const side = key.right - key.left, k = pipe(p.x), done = mode === "finish";
+  const done = mode === "finish", side = done ? 0 : key.right - key.left, k = pipe(p.x);
   if (p.grounded && !p.rail && comboLeft > 0 && (comboLeft -= dt) <= 0) combo = 1;
   p.wantPop = Math.max(0, p.wantPop - dt);
 
@@ -359,14 +395,17 @@ function step(dt) {
     if (p.wantPop || end) { endRail(); const pop = p.wantPop ? POP * 0.8 : 190; p.wantPop = 0; takeOff(p.vx, p.vx * Math.tan(p.a) - pop, 0); p.q = 0; }
   } else if (p.grounded) {
     const g = slope(p.x, p.s), m = across(p.x, p.s), n = Math.hypot(1, m), deep = p.x > SECTIONS[3].from && p.x < SECTIONS[3].to || Math.abs(p.s) > EDGE - 25;
-    const drag = 0.43 + (deep ? 0.2 * (1 - ski().powder) : 0) + (key.down ? 0.7 : 0) + (done ? 2.2 : 0);
-    p.v = Math.max(done ? 0 : 230, Math.min(TOP_SPEED, p.v + (840 * Math.sin(g) * ski().speed + (key.up && !done ? 70 : 0) - drag * p.v) * dt));
+    const skid = key.down && side && !done && k < 0.2 && p.v > 280;
+    const drag = 0.43 + (deep ? 0.2 * (1 - ski().powder) : 0) + (skid ? 0.1 : key.down ? 0.7 : 0) + (done ? 2.2 : 0);
+    p.v = Math.max(done ? 0 : 230, Math.min(TOP_SPEED, p.v + ((done ? 0 : 840) * Math.sin(g) * ski().speed + (key.up && !done ? 70 : 0) - drag * p.v) * dt));
     const vx = p.v * Math.cos(g), vy = p.v * Math.sin(g);
     const pad = !done && ramps.find(r => p.x > r.x - PAD.before && p.x < r.x - PAD.before + PAD.len && Math.abs(p.s - r.s) < PAD.w);
     if (pad) { p.v = Math.min(TOP_SPEED, p.v + BOOST * dt); if (p.pad !== pad) { p.pad = pad; say("Boost!", 0.7); play("boost"); } puff(1, 160); }
     p.vx = vx; p.a = g; if (Math.random() < (deep ? 0.6 : 0.15) + Math.abs(p.q) / 500) puff(1, deep ? 130 : 70);
     // Sideways: quick carving on open snow, swinging from wall to wall in the pipe.
-    p.q += (side * 380 * (1 - k) - p.q) * Math.min(1, dt * 7 * (1 - k)) + k * (GRAVITY * 0.5 * m / n + side * 780 - p.q * 0.25) * dt;
+    p.slip = Math.max(0, p.slip - dt); p.skid = skid ? side : 0;
+    if (skid) { p.driftGap = 0.22; if (Math.abs(p.q) > 150) p.drift += dt; puff(Math.random() < 0.7 ? 2 : 1, 190); } else if (p.drift && (p.driftGap -= dt) <= 0) endDrift();
+    p.q += (side * (skid ? 600 : 380) * (1 - k) - p.q) * Math.min(1, dt * (skid ? 4.5 : p.slip ? 2.6 : 7) * (1 - k)) + k * (GRAVITY * 0.5 * m / n + side * 780 - p.q * 0.25) * dt;
     p.q = clamp(p.q, -850, 850); p.vs = p.q / n;
     const room = EDGE - (EDGE - LIP) * smooth((p.x - PIPE[0] + 700) / 700) * smooth((PIPE[1] + 300 - p.x) / 600);
     let ns = p.s + p.vs * dt;
@@ -390,7 +429,7 @@ function step(dt) {
     if (p.wantPop && p.late > 0 && !p.wall) { p.vy = Math.max(-MAX_LIFT, p.vy - POP * (0.6 + 0.4 * p.charge)); p.wantPop = 0; p.late = 0; play("jump"); }
     const room = pipe(p.x) > 0.5 ? LIP : EDGE, ns = clamp(p.s + p.vs * dt, -room, room);
     if (ground(p.x, ns) > p.y - 15) p.s = ns; else p.vs = 0;
-    const fd = key.down - key.up, sd = key.left - key.right, busy = fd || sd;
+    const fd = done ? 0 : key.down - key.up, sd = done ? 0 : key.left - key.right, busy = fd || sd;
     p.hold = busy ? p.hold + dt : 0;
     const go = p.air > 0.1 && p.hold > 0.08, t = ski().trick;
     p.flip = twist(p.flip, go ? fd : 0, FLIP_SPEED * t, TAU, dt); p.spin = twist(p.spin, go ? sd : 0, SPIN_SPEED * t, Math.PI, dt);
@@ -405,14 +444,16 @@ function step(dt) {
     if (part === 3 && !goals[3].crashed) goal(3);
     part++; if (!toast) toast = { text: SECTIONS[part].name, t: 2 };
   }
-  if (mode === "play" && p.x > GATE) { mode = "finish"; endTimer = 4.4; say("Finish!", 4, score.toLocaleString() + " points"); play("cheer"); }
+  if (mode === "play" && p.x > GATE) { mode = "finish"; endTimer = 4.4; say(hey("Finish") + "!", 4, score.toLocaleString() + " points"); play("cheer"); }
+  if (treat) { const was = treat.t; treat.t += dt; if (was < GIVE && treat.t >= GIVE) { play("cocoa"); say("Hot chocolate!", 5, "You scored over " + TREAT_SCORE.toLocaleString() + ". Enjoy!"); } }
+  else if (mode === "finish" && p.grounded && endTimer < 1.6 && score > TREAT_SCORE) { treat = { t: 0, dir: p.s > 0 ? -1 : 1 }; p.v = 0; endTimer = 9; say(hey("What a run") + "!", 2.6, score.toLocaleString() + " points"); }
   if (mode === "finish" && (endTimer -= dt) <= 0) endRun();
 }
 function pop(vx, vy) { takeOff(vx, vy - POP * (0.6 + 0.4 * p.charge)); p.late = 0; p.charge = 0; puff(14, 110); play("jump"); }
 function endRun() {
   const record = score > (save.bestScore || 0), n = goals.filter(g => g.done).length;
   save.bestScore = Math.max(save.bestScore || 0, score); store();
-  showMenu(record ? "New best: " + score.toLocaleString() + "!" : score.toLocaleString() + " points", "You finished " + n + " of " + SECTIONS.length + " goals and earned " + runCoins + " coins. " + (record ? "" : "Your best is " + save.bestScore.toLocaleString() + ". ") + "Biggest trick: " + bestTrick + " points.");
+  showMenu(record ? hey("New best") + ": " + score.toLocaleString() + "!" : hey("Nice run") + ": " + score.toLocaleString() + " points", "You finished " + n + " of " + SECTIONS.length + " goals and earned " + runCoins + " coins. " + (record ? "" : "Your best is " + save.bestScore.toLocaleString() + ". ") + (treat ? "You got a hot chocolate! " : "") + "Biggest trick: " + bestTrick + " points.");
 }
 
 // ---------- 3D scene ----------
@@ -558,21 +599,21 @@ const far = new THREE.Group(); scene.add(far);
 
 // The skier: a blocky little racer. Colours and headgear come from the locker room.
 const you = new THREE.Group(), body = new THREE.Group(), upper = new THREE.Group(), hat = new THREE.Group(), arms = []; scene.add(you); you.add(body); you.rotation.order = "YXZ";
-const skiMat = mat(0xffffff), wear = { jacket: mat(0xffffff), sleeve: mat(0xffffff), pants: mat(0xffffff), glove: mat(0xffffff), lens: mat(0xffffff, { emissive: 0x222222 }), strap: mat(0xffffff) };
-const paint = mat(0xffffff, { vertexColors: true });
+const skiMat = mat(0xffffff), wear = { jacket: mat(0xffffff), sides: mat(0xffffff), sleeve: mat(0xffffff), pants: mat(0xffffff), glove: mat(0xffffff), lens: mat(0xffffff, { emissive: 0x222222 }), strap: mat(0xffffff) };
+const paint = mat(0xffffff, { vertexColors: true }), skisOn = []; // skis and poles, hidden when you take them off
 {
   const add = (to, geo, m, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); to.add(o); return o; };
   const pole = mat(0xe2572b), dark = mat(0x17233d), skin = mat(0xf0c39b), white = mat(0xf4f9ff);
   for (const e of [-1, 1]) {
-    add(body, box(0.24, 0.07, 3.1), skiMat, e * 0.34, -0.95, 0); add(body, box(0.24, 0.07, 0.5), skiMat, e * 0.34, -0.84, -1.72, 0.5);
+    skisOn.push(add(body, box(0.24, 0.07, 3.1), skiMat, e * 0.34, -0.95, 0), add(body, box(0.24, 0.07, 0.5), skiMat, e * 0.34, -0.84, -1.72, 0.5));
     add(body, box(0.4, 0.3, 0.6), white, e * 0.34, -0.77, 0);
     add(body, box(0.4, 0.62, 0.42), wear.pants, e * 0.34, -0.38, -0.1, 0.35);
     add(upper, box(0.44, 0.62, 0.46), wear.pants, e * 0.26, 0.05, -0.02, -0.5);
     const arm = new THREE.Group(); arm.position.set(e * 0.58, 0.95, -0.12); arm.side = e; upper.add(arm); arms.push(arm);
     add(arm, box(0.32, 0.75, 0.34), wear.sleeve, 0, -0.3, 0); add(arm, box(0.4, 0.3, 0.42), wear.glove, 0, -0.76, 0);
-    add(arm, new THREE.CylinderGeometry(0.035, 0.035, 1.6, 5), pole, 0, -0.85, 0.6, 1.25);
+    skisOn.push(add(arm, new THREE.CylinderGeometry(0.035, 0.035, 1.6, 5), pole, 0, -0.85, 0.6, 1.25));
   }
-  add(upper, box(0.92, 0.95, 0.5), wear.jacket, 0, 0.62, -0.05, -0.22);
+  const w = wear.sides; add(upper, box(0.92, 0.95, 0.5), [w, w, w, w, wear.jacket, wear.jacket], 0, 0.62, -0.05, -0.22);
   add(upper, box(0.6, 0.6, 0.62), skin, 0, 1.38, -0.2); add(upper, box(0.22, 0.05, 0.04), dark, 0, 1.18, -0.52);
   add(upper, box(0.56, 0.2, 0.1), wear.lens, 0, 1.35, -0.54); add(upper, box(0.66, 0.11, 0.68), wear.strap, 0, 1.35, -0.2);
   hat.position.set(0, 1.38, -0.2); upper.add(hat); body.add(upper);
@@ -586,7 +627,16 @@ const HATS = [
   () => [[dome(0.5), 0x9aa6b8, 0, 0.06], [box(0.98, 0.12, 1), 0xc98a2b, 0, 0.12], ...[-1, 1].flatMap(e => [[new THREE.CylinderGeometry(0.1, 0.14, 0.34, 6).rotateZ(-e * 1.2), 0xf3e6c8, e * 0.6, 0.32], [new THREE.ConeGeometry(0.1, 0.48, 6).rotateZ(-e * 0.15), 0xf3e6c8, e * 0.76, 0.6]])],
   () => [[new THREE.CylinderGeometry(0.46, 0.42, 0.26, 10), 0xffc928, 0, 0.32], [box(0.5, 0.1, 0.5), 0x8a1f2b, 0, 0.42], ...Array.from({ length: 8 }, (_, i) => [new THREE.ConeGeometry(0.1, 0.3, 4), i % 2 ? 0xffc928 : 0xffe27a, Math.sin(i * TAU / 8) * 0.39, 0.56, Math.cos(i * TAU / 8) * 0.39]), [box(0.13, 0.13, 0.06), 0xff3d6e, 0, 0.32, -0.45]],
 ].map(make => { const m = new THREE.Mesh(glue(make()), paint); m.material.side = THREE.DoubleSide; m.visible = false; hat.add(m); return m; });
-function jacket(s) {
+function letters(g, x, y, size, s) {
+  const t = save.mine.text || "ME", n = [...t].length; g.save(); g.translate(x, y); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+  g.font = "900 " + size * [1, 0.98, 0.72, 0.52][n] + 'px "Avenir Next Condensed","Futura","Arial Narrow",system-ui,sans-serif'; g.lineWidth = size * 0.1; g.strokeStyle = s.pants; g.strokeText(t, 0, 0, size * 1.32); g.fillStyle = s.trim; g.fillText(t, 0, 0, size * 1.32); g.restore();
+}
+// A drawn picture of the player's own suit, because it changes as they type.
+function drawMySuit() {
+  const c = document.createElement("canvas"); c.width = c.height = 168; const g = c.getContext("2d"), s = MY_SUIT, bit = (k, x, y, w, h, a = 0) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = k; g.fillRect(-w / 2, -h / 2, w, h); g.restore(); };
+  bit(s.top, 42, 58, 24, 62, 0.3); bit(s.top, 126, 58, 24, 62, -0.3); bit(s.pants, 67, 126, 31, 62); bit(s.pants, 101, 126, 31, 62); bit(s.top, 84, 62, 70, 74); bit(s.trim, 84, 95, 70, 7); letters(g, 84, 58, 50, s); s.pic = c.toDataURL();
+}
+function jacket(s, plain) {
   const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), shape = (...p) => { g.beginPath(); p.forEach((v, i) => i % 2 || g.lineTo(v, p[i + 1])); g.fill(); };
   g.fillStyle = s.top; g.fillRect(0, 0, 128, 128); g.fillStyle = s.trim;
   if (s.art === "band") g.fillRect(0, 70, 128, 22);
@@ -594,13 +644,14 @@ function jacket(s) {
   if (s.art === "checks") for (let i = 0; i < 16; i++) { if ((i + (i >> 2)) % 2) g.fillRect(i % 4 * 32, (i >> 2) * 32, 32, 32); }
   if (s.art === "spots") for (const [x, y, r] of [[24, 28, 13], [74, 20, 9], [104, 50, 14], [52, 62, 15], [16, 88, 11], [88, 98, 15], [48, 110, 9]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
   if (s.art === "bolt") shape(74, 6, 30, 70, 58, 70, 44, 122, 98, 50, 68, 50, 88, 6);
+  if (s.art === "initials") { g.fillRect(0, 108, 128, 12); if (!plain) letters(g, 64, 56, 88, s); }
   if (s.art === "rainbow") ["#ff4b4b", "#ff9f2e", "#ffe14d", "#46c46a", "#2f8df0", "#8a4fe0"].forEach((k, i) => { g.fillStyle = k; g.fillRect(0, 16 + i * 17, 128, 17); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const jackets = new Map();
 function dress(get = shown) {
-  const s = get("suit"), g = get("goggles"); if (!jackets.has(s)) jackets.set(s, jacket(s));
-  wear.jacket.map = jackets.get(s); wear.jacket.needsUpdate = true; wear.sleeve.color.set(s.top); wear.pants.color.set(s.pants);
+  const s = get("suit"), g = get("goggles"); if (!jackets.has(s)) { const front = jacket(s); jackets.set(s, [front, s.mine ? jacket(s, true) : front]); }
+  [wear.jacket.map, wear.sides.map] = jackets.get(s); wear.jacket.needsUpdate = wear.sides.needsUpdate = true; wear.sleeve.color.set(s.top); wear.pants.color.set(s.pants);
   wear.glove.color.set(get("gloves").color); wear.lens.color.set(g.color); wear.strap.color.set(g.strap); skiMat.color.set(get("skis").color);
   HATS.forEach((m, i) => m.visible = GEAR.helmet[i] === get("helmet"));
 }
@@ -615,22 +666,64 @@ const EMOTES = [
 const emoteNo = () => GEAR.emote.indexOf(shown("emote"));
 function pose() {
   place(you, p.x, p.s, p.y); you.position.y += 1.13; you.visible = true; body.position.y = 0; upper.rotation.y = upper.rotation.z = 0;
-  const m = p.grounded && !p.rail ? across(p.x, p.s) : 0, side = key.right - key.left, down = mode === "crash";
+  const m = p.grounded && !p.rail ? across(p.x, p.s) : 0, side = mode === "play" ? key.right - key.left : 0, down = mode === "crash";
   const lean = p.grounded && !p.rail ? -p.vs / 380 * 0.4 * (1 - pipe(p.x)) - Math.atan(m) : 0, slide = p.rail && side ? -side * 1.35 : 0;
-  pose.lean += (lean - pose.lean) * 0.25; pose.slide += (slide - pose.slide) * 0.2;
+  pose.lean += ((p.skid ? -p.skid * 0.4 : lean) - pose.lean) * 0.25; pose.turn += ((p.grounded && !p.rail ? (p.skid ? -p.skid * 0.5 : -side * 0.28 * (1 - pipe(p.x))) : 0) - pose.turn) * 0.16; pose.slide += (slide - pose.slide) * 0.2;
   you.rotation.set(-p.a, p.grounded ? -Math.atan2(p.vs, Math.max(300, p.vx)) * 0.9 : 0, pose.lean);
-  body.rotation.set(p.flip, p.spin + p.turn + pose.slide, down ? p.flip * 0.5 : 0);
+  body.rotation.set(p.flip, p.spin + p.turn + pose.slide + pose.turn, down ? p.flip * 0.5 : 0);
   const grab = !p.grounded && key.jump && p.air > 0.25, crouch = p.grounded && (key.jump || key.up) ? 0.32 : 0;
   pose.low += (Math.max(crouch, p.squash * 0.35, p.grounded ? 0.06 : grab ? 0.42 : 0.2) - pose.low) * 0.3;
   upper.position.y = -pose.low; upper.rotation.x = -pose.low * 0.9;
   if (mode === "finish" && p.grounded && endTimer < 3) { body.rotation.y = Math.PI * smooth((3 - endTimer) * 2); EMOTES[emoteNo()](3 - endTimer); }
   else for (const a of arms) {
-    const want = down ? [2.6, 1.2] : grab ? (a.side > 0 ? [-0.2, -0.1] : [2.2, 0.9]) : p.rail || !p.grounded ? [0.3, 1.25] : [0.75, 0.3];
+    const want = down ? [2.6, 1.2] : grab ? (a.side > 0 ? [-0.2, -0.1] : [2.2, 0.9]) : p.rail || !p.grounded || p.skid ? [0.3, 1.25] : [0.75, 0.3];
     a.rotation.x += (want[0] - a.rotation.x) * 0.2; a.rotation.z += (want[1] * a.side - a.rotation.z) * 0.2;
   }
+  treatPose();
   you.visible = !(p.safe > 0.4 && mode === "play" && Math.floor(p.safe * 12) % 2);
 }
-pose.lean = pose.slide = pose.low = 0;
+pose.lean = pose.slide = pose.low = pose.turn = 0;
+
+// ---------- The hot chocolate treat, for scoring over TREAT_SCORE ----------
+const mugGeo = glue([[new THREE.CylinderGeometry(0.2, 0.17, 0.38, 10), 0xe2572b, 0, 0], [box(0.08, 0.24, 0.08), 0xe2572b, 0.29, 0], [box(0.12, 0.07, 0.08), 0xe2572b, 0.23, 0.1], [box(0.12, 0.07, 0.08), 0xe2572b, 0.23, -0.1],
+  [new THREE.CylinderGeometry(0.17, 0.17, 0.02, 10), 0x4a2413, 0, 0.2], [box(0.12, 0.09, 0.12), 0xffffff, -0.05, 0.24, 0.03], [box(0.11, 0.09, 0.11), 0xffd9ea, 0.07, 0.24, -0.05]]);
+const friend = new THREE.Group(), friendArms = [], friendLegs = [], mugs = [0, 1].map(() => new THREE.Mesh(mugGeo, paint)), planted = new THREE.Group(), steam = [];
+{
+  friend.add(new THREE.Mesh(glue([
+    [box(0.95, 1.15, 0.6), 0x2f8f83, 0, 1.45], [box(0.7, 0.85, 0.06), 0xfffaf1, 0, 1.3, -0.33], [box(0.72, 0.2, 0.68), 0xffd34d, 0, 2.08], [box(0.2, 0.55, 0.1), 0xffd34d, 0.2, 1.8, -0.36],
+    [box(0.6, 0.6, 0.6), 0xc98d62, 0, 2.46], [box(0.7, 0.3, 0.7), 0x3b2416, 0, 2.72, 0.03], [box(0.7, 0.5, 0.2), 0x3b2416, 0, 2.5, 0.28], [box(0.32, 0.3, 0.32), 0x3b2416, 0, 2.98, 0.1],
+    [box(0.09, 0.11, 0.05), 0x17233d, -0.14, 2.48, -0.31], [box(0.09, 0.11, 0.05), 0x17233d, 0.14, 2.48, -0.31], [box(0.24, 0.05, 0.05), 0x8a1f2b, 0, 2.3, -0.31],
+  ]), paint));
+  for (const e of [-1, 1]) {
+    const arm = new THREE.Group(), leg = new THREE.Group(); arm.position.set(e * 0.6, 1.92, 0); leg.position.set(e * 0.25, 0.92, 0);
+    arm.add(new THREE.Mesh(glue([[box(0.28, 0.75, 0.32), 0x2f8f83, 0, -0.3], [box(0.27, 0.2, 0.3), 0xc98d62, 0, -0.75]]), paint)); leg.add(new THREE.Mesh(glue([[box(0.36, 0.7, 0.38), 0x3a4560, 0, -0.3], [box(0.4, 0.3, 0.55), 0x7a4b3a, 0, -0.76, -0.06]]), paint));
+    friend.add(arm, leg); friendArms.push(arm); friendLegs.push(leg);
+  }
+  friend.traverse(m => m.castShadow = true); scene.add(friend);
+  for (const e of [-1, 1]) { const o = new THREE.Mesh(box(0.24, 3.1, 0.07), skiMat); o.position.set(e * 0.22, 1.25, 0); o.rotation.z = -e * 0.13; o.castShadow = true; planted.add(o); }
+  scene.add(planted);
+  for (let i = 0; i < 5; i++) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); steam.push(o); scene.add(o); }
+}
+const WALK = 2.8, GIVE = 3.5, mugAt = new V();
+function treatPose() {
+  const on = !!treat, t = on ? treat.t : 0, off = on && t > 0.5;
+  friend.visible = on; planted.visible = off; skisOn.forEach(o => o.visible = !off); mugs[0].visible = on && t < GIVE; mugs[1].visible = on && t >= GIVE; steam.forEach(o => o.visible = on);
+  if (!on) return;
+  const d = treat.dir, k = clamp(t / WALK, 0, 1), away = 2 + (1 - k) * 12, now = t * 9, walk = k < 1 ? Math.sin(now) : 0;
+  // Your skier steps out of the skis and turns to say hello.
+  you.rotation.x *= 1 - smooth(t * 2); you.position.y += Math.sin(clamp(t / 0.6, 0, 1) * Math.PI) * 0.6; body.rotation.set(0, Math.PI + d * 0.5 * smooth(t - 1), 0); body.position.y = 0; upper.rotation.set(0, 0, 0); upper.position.y = 0;
+  const mine = d > 0 ? 0 : 1, sip = t > GIVE + 0.8 ? Math.max(0, Math.sin((t - GIVE - 0.8) * 2.1)) : 0;
+  armTo(1 - mine, 0.1, t < WALK ? 2.5 + Math.sin(now) * 0.3 : 0.2); armTo(mine, t < WALK - 0.3 ? 0.1 : 1.3 + sip * 0.75, t < WALK - 0.3 ? 0.2 : -0.2 - sip * 0.35);
+  // The friend from the village walks over.
+  place(friend, p.x + 12, p.s + d * away / U, snow(p.x + 12, p.s + d * away / U)); friend.position.y += Math.abs(walk) * 0.12;
+  friend.rotation.y = d * (Math.PI / 2 + 0.55 * smooth((t - WALK + 0.3) * 2)); friendLegs.forEach((l, i) => l.rotation.x = walk * (i ? 0.7 : -0.7));
+  const cheer = t > GIVE + 0.4, hold = d > 0 ? 1 : 0; if (cheer) friend.position.y += Math.abs(Math.sin(t * 5)) * 0.18;
+  friendArms.forEach((a, i) => { const e = i ? 1 : -1; a.rotation.set(cheer ? 0 : i === hold ? 1.35 : -walk * 0.6, 0, cheer ? e * (2.5 + Math.sin(t * 10) * 0.25) : 0); });
+  friendArms[hold].add(mugs[0]); arms[mine].add(mugs[1]); mugs.forEach(m => { m.position.set(0, -0.98, 0); m.rotation.x = -m.parent.rotation.x + (m === mugs[1] ? sip * 0.5 : 0); m.rotation.z = -m.parent.rotation.z; });
+  place(planted, p.x + 6, p.s - d * 34, snow(p.x + 6, p.s - d * 34)); planted.rotation.z = d * 0.06;
+  const mug = mugs[t < GIVE ? 0 : 1]; mug.updateWorldMatrix(true, false); mug.getWorldPosition(mugAt);
+  steam.forEach((o, i) => { const q = (t * 0.7 + i / 5) % 1; o.position.set(mugAt.x + Math.sin(t * 2 + i * 2) * 0.08, mugAt.y + 0.3 + q * 0.9, mugAt.z); o.scale.setScalar(0.6 + q * 1.3); o.material.opacity = 0.75 * (1 - q); });
+}
 
 // The locker room: your skier stands on a podium at the top of the mountain.
 const podium = new THREE.Mesh(glue([[new THREE.CylinderGeometry(2.3, 2.5, 0.5, 28), 0xf4f9ff, 0, -0.25], [new THREE.CylinderGeometry(2.55, 2.55, 0.16, 28), 0xe2572b, 0, -0.55], [new THREE.CylinderGeometry(2.2, 3.4, 7, 28), 0x2a4a80, 0, -4.1]]), paint); scene.add(podium); podium.receiveShadow = true;
@@ -638,7 +731,7 @@ const spot = new THREE.DirectionalLight(0xffffff, 0); scene.add(spot, spot.targe
 const room = { turn: 0.35, drag: false, emote: 0, hop: 0 };
 function lockerPose(dt) {
   const t = performance.now() / 1000, y = -ground(0, 0) * U + 3.6; if (!room.drag && !calm) room.turn += (Math.sin(t * 0.5) * 0.45 - room.turn) * Math.min(1, dt * 1.2);
-  room.emote = Math.max(0, room.emote - dt); room.hop = Math.max(0, room.hop - dt * 3);
+  treatPose(); room.emote = Math.max(0, room.emote - dt); room.hop = Math.max(0, room.hop - dt * 3);
   podium.position.set(0, y, 0); spot.position.set(3, y + 5, 12); spot.target.position.set(0, y + 1, 0); you.visible = true; you.position.set(0, y + 1 + Math.sin(room.hop * Math.PI) * 0.35, 0); you.rotation.set(0, Math.PI + room.turn, 0);
   body.rotation.set(0, 0, 0); body.position.y = 0; upper.rotation.set(0, 0, 0); upper.position.y = calm ? 0 : Math.sin(t * 2.2) * 0.02 - 0.02;
   armTo(0, 0.25, 0.42); armTo(1, 0.25, 0.42);
@@ -653,6 +746,7 @@ function lockerCamera() {
 }
 // Little pictures of every item, photographed from the real 3D models.
 function takePictures() {
+  drawMySuit();
   try {
     const g = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); g.setSize(168, 168);
     const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, 0.1, 50), l = new THREE.DirectionalLight(0xffffff, 2.4), it = new THREE.Group(); l.position.set(-2, 4, 5); s.add(l, new THREE.HemisphereLight(0xffffff, 0x8fa5c8, 2), it);
@@ -661,7 +755,7 @@ function takePictures() {
       new THREE.Box3().setFromObject(it).getCenter(c.position); c.position.z += far; g.render(s, c); item.pic = g.domElement.toDataURL(); m.geometry.dispose();
     };
     for (const i of GEAR.skis) snap(i, [-1, 1].flatMap(e => [[box(0.34, 3.4, 0.08).rotateZ(e * 0.16), i.color, e * 0.42], [box(0.34, 0.5, 0.08).rotateX(-0.5).rotateZ(e * 0.16), i.color, e * 0.42 - e * 0.3, 1.86, 0.1], [box(0.36, 0.5, 0.2).rotateZ(e * 0.16), 0x17233d, e * 0.42, 0, 0.06]]), 8.6, [0, 0.25, 0]);
-    for (const i of GEAR.suit) { const j = new THREE.Mesh(box(0.92, 0.95, 0.5), mat(0xffffff, { map: jacket(i) })); j.position.y = 0.62; snap(i, [-1, 1].flatMap(e => [[box(0.32, 0.85, 0.34).rotateZ(e * 0.3), i.top, e * 0.68, 0.62], [box(0.4, 1.05, 0.44), i.pants, e * 0.24, -0.36]]), 5, [0.1, 0.45, 0], j); }
+    for (const i of GEAR.suit) if (!i.mine) { const j = new THREE.Mesh(box(0.92, 0.95, 0.5), mat(0xffffff, { map: jacket(i) })); j.position.y = 0.62; snap(i, [-1, 1].flatMap(e => [[box(0.32, 0.85, 0.34).rotateZ(e * 0.3), i.top, e * 0.68, 0.62], [box(0.4, 1.05, 0.44), i.pants, e * 0.24, -0.36]]), 5, [0.1, 0.45, 0], j); }
     for (const i of GEAR.gloves) snap(i, [-1, 1].flatMap(e => [[box(0.6, 0.7, 0.3), i.color, e * 0.5, 0.1], [box(0.2, 0.42, 0.26).rotateZ(-e * -0.5), i.color, e * 0.92, 0.02], [box(0.5, 0.22, 0.34), 0xf4f9ff, e * 0.5, -0.36]]), 5, [0.1, 0.25, 0]);
     for (const i of GEAR.goggles) snap(i, [[box(1.7, 0.72, 0.3), 0xf4f9ff], [box(1.5, 0.54, 0.36), i.color, 0, 0, 0.04], [box(0.16, 0.36, 1), i.strap, -0.86, 0, -0.45], [box(0.16, 0.36, 1), i.strap, 0.86, 0, -0.45]], 4.8, [0.2, 0.45, 0]);
     GEAR.helmet.forEach((i, n) => snap(i, [], 4, [0.15, Math.PI + 0.5, 0], new THREE.Mesh(HATS[n].geometry, paint)));
@@ -734,7 +828,13 @@ function moveCamera(dt) {
   const aim = new V(px * (follow + 1) / 2, py - 5.4 - Math.min(18, high * 0.5), pz - 15);
   look.x += (aim.x - look.x) * k; look.y += (aim.y - look.y) * (snapCamera ? 1 : 1 - Math.exp(-dt * 14)); look.z = aim.z;
   cam.lookAt(look);
-  const base = W < H ? 76 : 58, fov = base + (calm ? 0 : Math.max(0, Math.min(20, (p.vx - 550) / 35)));
+  const near = treat ? smooth(treat.t / 1.4) : 0;
+  if (near) { // come in close for the hot chocolate
+    const back2 = back + (6.6 - back) * near, low = Math.max(-snow(p.x - 6.6 / U, p.s) * U + 1.2, py + 3.4), mid = px + treat.dir * 0.8;
+    cam.position.set(cam.position.x + (mid - cam.position.x) * near, cy + (low - cy) * near, pz + back2);
+    cam.lookAt(look.x + (mid - look.x) * near, look.y + (py + 1.7 - look.y) * near, look.z + (pz - look.z) * near);
+  }
+  const base = near ? (W < H ? 66 : 50) : W < H ? 76 : 58, fov = base + (calm ? 0 : Math.max(0, Math.min(20, (p.vx - 550) / 35)));
   cam.fov += (fov - cam.fov) * (snapCamera ? 1 : Math.min(1, dt * 3)); cam.updateProjectionMatrix(); snapCamera = false;
 }
 function draw(dt = 0) {
@@ -807,6 +907,8 @@ const SFX = {
   trick: () => { const k = Math.pow(2, Math.min(combo, 10) / 12); tune([523 * k, 659 * k, 784 * k], 0.06); }, // climbs with your combo
   perfect: () => { tune([784, 988, 1175, 1568, 1976], 0.055); shh(0.5, 7000, { at: 0.1, vol: 0.07 }); },
   rail: () => { tone(1250, 0.28, { type: "square", vol: 0.04 }); tone(1870, 0.35, { vol: 0.08 }); }, // clang
+  drift: () => { shh(0.35, 700, { to: 4200, vol: 0.3 }); tone(300, 0.25, { to: 900, vol: 0.12 }); },
+  cocoa: () => { tune([523, 659, 784, 1047, 784, 1047], 0.13, { vol: 0.13 }); for (const at of [1.3, 1.6]) shh(0.22, 900, { at, to: 2400, vol: 0.16, q: 5 }); }, // cosy chime, then two slurps
   goal: () => { tune([523, 659, 784, 1047], 0.1, { type: "square", vol: 0.06 }); tone(1319, 0.5, { at: 0.4, vol: 0.12 }); },
   crash: () => { tone(980, 0.55, { to: 130, type: "sine", vol: 0.16 }); shh(0.5, 900, { at: 0.45, to: 150, type: "lowpass", vol: 0.5 }); tone(95, 0.3, { at: 0.45, to: 40, type: "sine", vol: 0.35 }); }, // slide whistle, then splat
   cheer: () => {
@@ -821,8 +923,8 @@ const play = (name, x) => SFX[name](x);
 function rush() {
   if (!ac || !out) return;
   const on = !save.mute && (mode === "play" || mode === "finish"), t = ac.currentTime, fast = clamp((p.vx - 200) / 1000, 0, 1), carve = p.grounded && !p.rail ? Math.min(1, Math.abs(p.vs) / 380) : 0;
-  wind.g.gain.setTargetAtTime(on ? 0.03 + fast * 0.2 + carve * 0.14 : 0, t, 0.08);
-  wind.b.frequency.setTargetAtTime(p.grounded ? 450 + fast * 700 + carve * 1500 : 350 + fast * 500, t, 0.08);
+  wind.g.gain.setTargetAtTime(on ? 0.03 + fast * 0.2 + carve * 0.14 + (p.skid ? 0.16 : 0) : 0, t, 0.08);
+  wind.b.frequency.setTargetAtTime(p.grounded ? 450 + fast * 700 + carve * 1500 + (p.skid ? 1100 : 0) : 350 + fast * 500, t, 0.08);
   grind.g.gain.setTargetAtTime(on && p.rail ? 0.22 : 0, t, 0.03);
 }
 document.addEventListener("visibilitychange", () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
@@ -843,17 +945,25 @@ function renderLocker() {
   $("tabs").replaceChildren(...Object.keys(TABS).map(c => {
     const b = el("button", "tab" + (c === tab ? " on" : "")); b.append(el("b", "", TABS[c]), picture(shown(c))); b.setAttribute("aria-pressed", c === tab);
     if (GEAR[c].some((g, i) => !owned(c).includes(i) && g.price <= save.coins)) b.append(el("i", "new", "!"));
-    b.onclick = () => { tab = c; trying = null; play("click"); renderLocker(); $("tabs").children[Object.keys(TABS).indexOf(c)].focus(); }; return b;
+    b.onclick = () => { tab = c; trying = null; $("result").hidden = true; play("click"); renderLocker(); $("tabs").children[Object.keys(TABS).indexOf(c)].focus(); }; return b;
   }));
   const now = trying ? trying.i : worn(tab);
-  $("shop").replaceChildren(...GEAR[tab].map((g, i) => {
+  const order = [...GEAR[tab].keys()].sort((a, b) => (GEAR[tab][b].mine ? 1 : 0) - (GEAR[tab][a].mine ? 1 : 0));
+  $("shop").replaceChildren(...order.map(i => {
+    const g = GEAR[tab][i];
     const own = owned(tab).includes(i), b = el("button", "item" + (i === now ? " on" : "") + (own ? "" : " locked")); b.setAttribute("aria-pressed", i === now);
     b.append(picture(g), el("b", "", g.name), el("small", "", i === worn(tab) ? "Wearing" : own ? "Yours" : "● " + g.price.toLocaleString()));
     b.onclick = () => {
       if (own) { putOn(tab, i); trying = null; store(); } else trying = { c: tab, i };
       room.hop = 1; if (tab === "emote") { room.emote = 3; play("emote", i); } else play("click");
-      const at = $("shop").scrollLeft; renderLocker(); $("shop").scrollLeft = at; $("shop").children[i].focus({ preventScroll: true });
+      const at = $("shop").scrollLeft; renderLocker(); $("shop").scrollLeft = at; $("shop").children[order.indexOf(i)].focus({ preventScroll: true });
     }; return b;
+  }));
+  $("mine").hidden = !(tab === "suit" && GEAR.suit[now].mine);
+  if ($("initials").value !== save.mine.text) $("initials").value = save.mine.text;
+  $("colors").replaceChildren(...MY_COLORS.map((k, i) => {
+    const b = el("button", "swatch"); b.style.background = "linear-gradient(135deg," + k.top + " 55%," + k.trim + " 55%) border-box"; b.setAttribute("aria-label", k.name); b.setAttribute("aria-pressed", i === save.mine.color);
+    b.onclick = () => { save.mine.color = i; play("click"); changeMySuit(); $("colors").children[i].focus(); }; return b;
   }));
   const want = trying && GEAR[trying.c][trying.i], short = want ? want.price - save.coins : 0;
   $("buy").hidden = !want; if (want) { $("buy").textContent = short > 0 ? "Need " + short.toLocaleString() + " more coins" : "Buy for " + want.price.toLocaleString(); $("buy").classList.toggle("poor", short > 0); }
@@ -863,6 +973,17 @@ function renderLocker() {
     d.append(el("span", "", n), el("b", "", n === "Style" ? "+" + cool + "% coins" : Math.round(clamp(v, 0, 1) * 100)), bar); return d;
   }));
 }
+$("username").value = save.name;
+$("username").addEventListener("input", () => { save.name = cleanName($("username").value); store(); });
+$("username").addEventListener("change", () => { $("username").value = save.name; if (save.name) { play("click"); room.emote = 2; } });
+$("username").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("play").focus(); });
+function changeMySuit() {
+  colorMySuit(); (jackets.get(MY_SUIT) || []).forEach(t => t.dispose()); jackets.delete(MY_SUIT); drawMySuit(); store(); renderLocker();
+}
+const readInitials = () => { const t = cleanInitials($("initials").value); $("initials").value = t; if (t !== save.mine.text) { save.mine.text = t; changeMySuit(); } };
+$("initials").addEventListener("input", e => { if (!e.isComposing) readInitials(); });
+$("initials").addEventListener("compositionend", readInitials);
+$("initials").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("initials").blur(); });
 $("buy").onclick = () => {
   if (!trying) return; const { c, i } = trying, g = GEAR[c][i];
   if (save.coins < g.price) return play("nope");
@@ -905,11 +1026,12 @@ function hud() {
   put2("score", score.toLocaleString()); put2("coins", save.coins + " coins"); put2("dist", Math.max(0, Math.ceil((GATE - p.x) / 20)) + " m to go"); put2("combo", combo > 1 ? "Combo ×" + combo : "");
   const g = goals[part], s = SECTIONS[part];
   put2("goal", toast ? toast.text : g.done ? s.name + ": goal done" : s.goal + (s.need > 1 ? " (" + g.n + "/" + s.need + ")" : g.crashed ? " (missed)" : ""));
-  $("goal").className = toast ? "big" : "";
+  $("goal").className = toast ? "big" : ""; $("goal").hidden = mode === "finish" && !toast;
   const flying = mode === "play" && !p.grounded && p.air > 0.35;
   const live = flying && trickName(Math.floor(Math.abs(p.flip) / TAU + 0.1), Math.floor(Math.abs(p.spin) / Math.PI + 0.1), p.grab > 0.25);
   $("mid").className = flying ? "fly" : "";
-  put2("air", flying ? p.air.toFixed(1) + "s" : flash ? flash.text : ""); put2("sub", flying ? live : flash ? flash.sub : "");
+  const drifting = p.drift > 0.4;
+  put2("air", drifting ? "Drift " + p.drift.toFixed(1) + "s" : flying ? p.air.toFixed(1) + "s" : flash ? flash.text : ""); put2("sub", drifting ? "Let go for a boost" : flying ? live : flash ? flash.sub : "");
 }
 let lastT = 0, spare = 0;
 function frame(t) {
