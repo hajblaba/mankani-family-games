@@ -61,7 +61,7 @@ kbd{display:inline-grid;place-items:center;min-width:36px;height:36px;border-rad
 #tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(2,minmax(0,118px));grid-auto-rows:minmax(0,132px);gap:12px;align-content:start;min-height:0}
 #menu .tab{position:relative;display:flex;flex-direction:column;align-items:center;min-height:0;padding:0;border-radius:16px;background:linear-gradient(#1b8d9b,#0c4b63);color:#fff;box-shadow:0 5px 0 #062f42;transition:transform .12s}
 .tab b{width:100%;padding:4px 0;border-radius:16px 16px 0 0;background:#fff;color:#0b2f45;font-size:15px}
-.tab img{flex:1;min-height:0;max-width:100%;object-fit:contain;padding:3px}
+.tab.avatar{grid-column:span 2}.tab img{flex:1;min-height:0;max-width:100%;object-fit:contain;padding:3px}
 .tab:hover,.item:hover{transform:translateY(-3px)}
 #menu .tab.on{background:linear-gradient(#ffc64a,#f2792b);box-shadow:0 5px 0 #a4470f}
 .new{position:absolute;bottom:5px;right:5px;width:25px;height:25px;border-radius:50%;background:#35d07f;color:#06281a;font:800 19px/24px system-ui}
@@ -88,13 +88,13 @@ aside{grid-area:side;width:248px;align-self:start;max-height:100%;overflow:auto;
 #gotit{border:0;border-radius:14px;padding:12px 28px;background:#f2792b;color:#2b0f00;font:inherit;font-weight:700;cursor:pointer}
 @media(max-width:900px) and (orientation:portrait){
 #menu{grid-template:"top" auto "stage" minmax(0,1fr) "side" auto "tabs" auto "items" auto "go" auto "hint" auto/minmax(0,1fr);gap:10px}
-aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:12px 16px}.mission{margin:0}#stats{gap:6px}.bar{height:8px;margin-top:2px}
-#tabs{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:clamp(68px,10vh,108px);gap:8px}.tab b{font-size:clamp(11px,1.9vw,15px);padding:2px 0}
+aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:12px 16px}.mission{margin:0}#stats{gap:6px;grid-row:1/3}#menu #openFriends{margin:0;align-self:end;padding:9px 6px}.bar{height:8px;margin-top:2px}
+.tab.avatar{grid-column:auto}#tabs{grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:clamp(68px,10vh,108px);gap:8px}.tab b{font-size:clamp(11px,1.9vw,15px);padding:2px 0}
 #go{width:auto;flex-direction:row;padding-bottom:8px}#go button{flex:1}}
 @media(max-width:600px){.round,.coins{height:40px}.round{width:40px}#menu header{gap:7px}#menu h1{font-size:23px}.coins{font-size:17px;padding-right:12px}.coin{width:26px;height:26px}.stat,.mission{font-size:13px}.mission>b{font-size:14px}aside{gap:12px;padding:9px 12px}#menu .item{flex-basis:104px}.item img{width:56px;height:56px}#menu #play{font-size:26px;padding:11px}#menu #buy{font-size:15px}#openMenu{right:16px;top:78px}}
 @media(max-height:560px) and (orientation:landscape){
 #menu{gap:7px;padding-top:8px;padding-bottom:6px}.round,.coins{height:36px}.round{width:36px}.coins{font-size:17px}.coin{width:24px;height:24px}#menu h1{font-size:25px}
-#tabs{grid-template-columns:repeat(3,64px);grid-auto-rows:64px;gap:8px}.tab b{font-size:11px;padding:1px 0}aside{width:190px;padding:8px 12px}.stat,.mission{font-size:12.5px}.mission{margin-top:6px}.mission>b{font-size:13px}#stats{gap:3px}.bar{height:6px;margin-top:1px}
+.tab.avatar{grid-column:auto}#tabs{grid-template-columns:repeat(4,64px);grid-auto-rows:64px;gap:8px}.tab b{font-size:11px;padding:1px 0}aside{width:190px;padding:8px 12px}.stat,.mission{font-size:12.5px}.mission{margin-top:6px}.mission>b{font-size:13px}#stats{gap:3px}.bar{height:6px;margin-top:1px}
 #menu .item{flex-basis:92px;padding:4px}.item img{width:38px;height:38px}.item b,.item small{font-size:11.5px;margin:0}#go{width:190px;gap:7px;padding-bottom:9px}#menu #play{font-size:23px;padding:7px}#menu #buy{font-size:13px;padding:6px}.hint{display:none}}
 @media(prefers-reduced-motion:reduce){#menu #play{animation:none}}
 #menu #player{display:flex;align-items:center;gap:9px;height:48px;padding:0 18px 0 7px;border-radius:24px;background:#fff;color:#0b2f45;font-weight:700;font-size:17px;box-shadow:0 4px 0 #9fc0cf;white-space:nowrap}
@@ -107,6 +107,15 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
 #who p{margin:20px 0 10px;font-size:16px}#namePreview{display:flex;justify-content:center;gap:26px}#namePreview canvas{height:min(44vh,360px)}
 @media(max-width:760px){#menu #player{padding:0 7px;height:40px}#myName{display:none}#badge{min-width:26px;height:26px;line-height:26px;font-size:13px}}
 @media(max-height:560px) and (orientation:landscape){#menu #player{height:36px}}
+#menu #openFriends{width:100%;margin-top:13px;padding:11px 8px;border-radius:14px;background:#fff;color:#0b2f45;font-weight:700;font-size:16px;box-shadow:0 4px 0 #9fc0cf}
+#tags{position:fixed;inset:0;overflow:hidden;pointer-events:none}.tag{position:absolute;left:0;top:0;padding:4px 11px;border-radius:12px;background:rgba(6,38,56,.82);color:#fff;font:700 15px/1.3 "Avenir Next",Avenir,system-ui,sans-serif;white-space:nowrap}
+#feed{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);z-index:6;pointer-events:none;display:grid;gap:6px;justify-items:center}#feed div{padding:7px 16px;border-radius:14px;background:#ffcf70;color:#2b1c00;font:700 16px/1.3 "Avenir Next",Avenir,system-ui,sans-serif;white-space:nowrap}
+#scores{position:absolute;left:28px;top:100px;margin:0;padding:8px 13px;list-style:none;border-radius:12px;background:rgba(6,38,56,.6);font-size:14px}#scores li{display:flex;gap:12px;justify-content:space-between;line-height:1.55}
+#friends{width:min(460px,92vw);border:0;border-radius:22px;padding:24px;background:#fbfdfb;color:#0b2f45;text-align:center;font-size:17px}#friends::backdrop{background:rgba(5,28,42,.7)}#friends h2{margin:0 0 8px}#friends p{margin:8px 0 12px}#friends p:empty{display:none}
+#friends button{width:100%;border:0;border-radius:14px;padding:13px;font:inherit;font-weight:700;cursor:pointer;background:#e1ebef;color:#0b2f45;margin-top:8px}#friends button:disabled{opacity:.5}#friends #startServer,#friends #invite{background:#f2792b;color:#2b0f00}#friends #joinServer{width:auto;margin:0;padding:0 26px;background:#35d07f;color:#06281a}
+#joinForm{margin:20px 0 6px}#joinForm label{font-weight:600}#joinForm .row{display:flex;gap:10px;margin-top:8px}#codeBox{flex:1;min-width:0;padding:11px;border:3px solid #9fc0cf;border-radius:14px;font:800 23px/1.2 "Avenir Next",Avenir,system-ui,sans-serif;letter-spacing:.2em;text-align:center;text-transform:uppercase;color:#0b2f45;background:#fff;user-select:text;-webkit-user-select:text}
+#codeShown{font:800 46px/1.1 "Avenir Next",Avenir,system-ui,sans-serif;letter-spacing:.16em;margin-right:-.16em;user-select:text;-webkit-user-select:text}#friendsStatus{font-weight:600;color:#a4470f}#friendList{list-style:none;margin:14px 0;padding:0}#friendList li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #d5e2e7}
+@media(max-width:600px){#scores{left:16px;top:84px;font-size:12px}}@media(max-height:560px) and (orientation:landscape){#menu #openFriends{margin-top:6px;padding:5px;font-size:12.5px}}
 </style>
 </head>
 <body>
@@ -114,7 +123,10 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
 <div id="under"></div>
 <div id="fade"></div>
 <div id="touch" hidden><button id="side">Duck</button><button id="main">Catch</button></div>
+<div id="tags" aria-hidden="true"></div>
+<div id="feed" role="status"></div>
 <div id="hud" hidden>
+  <ul id="scores" hidden></ul>
   <div class="top">
     <div><div class="big" id="coins">0</div><div class="small">coins</div></div>
     <div class="mid"><div id="level"></div><div class="goals"><span id="goalWaves"></span><span id="goalTricks"></span></div></div>
@@ -134,7 +146,7 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
   </header>
   <div id="tabs" role="group" aria-label="Gear"></div>
   <div id="center"><div id="result" hidden><b id="resultTitle"></b><span id="resultText"></span></div><div id="stage"></div></div>
-  <aside><div id="stats"></div><div class="mission"><b id="menuLevel"></b><ul id="menuGoals"></ul><span id="menuPrize"></span></div></aside>
+  <aside><div id="stats"></div><div class="mission"><b id="menuLevel"></b><ul id="menuGoals"></ul><span id="menuPrize"></span></div><button id="openFriends">Play with friends</button></aside>
   <div id="items" role="group" aria-label="Choose an item"></div>
   <div id="go"><button id="buy" hidden></button><button id="play">Paddle out!</button></div>
   <p class="hint keysOnly"><kbd>←</kbd><kbd>→</kbd> Choose <kbd>↓</kbd> Next gear <kbd>↑</kbd> <span id="upHint">Play</span></p>
@@ -147,9 +159,26 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
       <label class="short">Initials<input id="initialsBox" maxlength="3" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
     </div>
     <div class="row"><button type="submit" id="saveName">Let's surf!</button><button type="button" id="skipName">Skip for now</button></div>
-    <p>Your initials go on your own boards. Your name stays on this device.</p>
+    <p>Your initials go on your own boards. Only friends you play online with can see your name.</p>
     <div id="namePreview" aria-hidden="true"></div>
   </form>
+</dialog>
+<dialog id="friends" aria-labelledby="friendsTitle">
+  <h2 id="friendsTitle">Play with friends</h2>
+  <div id="friendsOut">
+    <p>Start a server and send your friends the code. Up to 6 can surf together.</p>
+    <button id="startServer">Start a server</button>
+    <form id="joinForm" autocomplete="off"><label for="codeBox">Or join a friend's server</label><div class="row"><input id="codeBox" maxlength="5" placeholder="Code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button id="joinServer">Join</button></div></form>
+  </div>
+  <div id="friendsIn" hidden>
+    <p>Server code</p><div id="codeShown"></div>
+    <button id="invite">Invite friends</button>
+    <ul id="friendList"></ul>
+    <p id="serverNote"></p>
+    <button id="leaveServer">Leave server</button>
+  </div>
+  <p id="friendsStatus" role="status"></p>
+  <button id="closeFriends">Back to the game</button>
 </dialog>
 <dialog id="how">
   <h2>How to play</h2>
@@ -161,10 +190,10 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
 <div id="banner" role="status"><div><span id="bannerText"></span><span id="bannerCoins"></span></div><div id="bannerDetail"></div></div>
 <button id="openMenu" hidden>Menu</button>
 <div id="loading">Loading the ocean…</div>
-<script src="game.js?v=5"></script>
+<script src="game.js?v=6"></script>
 <script>
 addEventListener("error", () => { const l = document.getElementById("loading"); if (!l.hidden) l.textContent = "This game needs 3D graphics (WebGL). Try an up-to-date Safari or Chrome."; });
 </script>
-<script type="module" src="view.js?v=5"></script>
+<script type="module" src="view.js?v=6"></script>
 </body>
 </html>

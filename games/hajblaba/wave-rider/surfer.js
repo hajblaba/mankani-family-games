@@ -1,6 +1,6 @@
 // Builds a smooth human figure and board, and bends the figure into surfing poses.
 import * as THREE from "./vendor/three.module.min.js";
-import { buildBoard, PERSONAL, paintedInitials } from "./boards.js?v=5";
+import { buildBoard, PERSONAL, paintedInitials } from "./boards.js?v=6";
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // The figure comes from the MakeHuman project's public domain (CC0) model, packed into surfer.bin.
@@ -68,6 +68,52 @@ export function buildShades(kind) {
   return g;
 }
 
+// Special avatars: the colour of the whole body, how shiny or glowing it is, and what is worn on the head and back.
+const crack = (x, y, z) => Math.abs(Math.sin(x * 24 + Math.sin(y * 19) * 1.6) + Math.sin(y * 21 + z * 17 + Math.sin(x * 15) * 1.4));
+const AVATARS = [null,
+  { covers: true, metal: 0.45, rough: 0.3, glow: 1.3, color: (x, y, z, r) => { const joint = [0.52, 0.98, 1.2].some(h => Math.abs(y - h) < 0.022) && Math.abs(x) < 0.32; return hex(r === 2 ? "#25d8f5" : r === 0 ? "#3b444d" : joint ? "#23292f" : Math.abs(x) < 0.1 && y > 1.24 && y < 1.38 && z > 0.05 ? "#25d8f5" : y < 0.95 ? "#8c99a4" : "#c3ccd4"); } },
+  { covers: true, metal: 0, rough: 0.6, glow: 0, color: (x, y, z, r) => hex(r === 2 ? "#e8622c" : r === 0 ? "#5b6670" : Math.abs(y - 0.97) < 0.03 && Math.abs(x) < 0.25 ? "#59636d" : Math.abs(x) < 0.08 && y > 1.2 && y < 1.34 && z > 0.05 ? "#2d6fc4" : "#eef1f3") },
+  { covers: true, metal: 0.05, rough: 0.35, glow: 0, color: (x, y, z) => mixColor("#557483", "#eef3f3", (z - 0.035) * 28 * (Math.abs(x) < 0.17 ? 1 : 0)) },
+  { covers: false, metal: 0, rough: 0.75, glow: 1.9, color: (x, y, z, r) => r === 7 || r === 8 ? hex("#ffd23a") : r === 3 ? hex("#ff8a1e") : (n => n < 0.2 ? hex("#ffb02a") : n < 0.42 ? hex("#e23a08") : hex("#241a1a"))(crack(x, y, z)) },
+  { covers: false, metal: 0.6, rough: 0.24, glow: 0.28, color: (x, y, z, r) => r === 7 || r === 8 ? hex("#3b2407") : r === 2 || r === 3 ? hex("#fff3c4") : mixColor("#d99a24", "#ffe08a", 0.5 + 0.5 * Math.sin(y * 8 + x * 4)) },
+];
+function ball(color, x, y, z, sx, sy, sz, extra) { const m = part(new THREE.SphereGeometry(1, 36, 24), color, x, y, z, extra); m.scale.set(sx, sy, sz); return m; }
+function avatarHead(kind) {
+  const g = new THREE.Group(), box = (w, h, d, color, x, y, z, extra) => { const m = part(new THREE.BoxGeometry(w, h, d), color, x, y, z, extra); g.add(m); return m; };
+  if (kind === 1) {
+    const steel = { metalness: 0.45, roughness: 0.3 }, light = { emissive: "#25d8f5", emissiveIntensity: 1.6 }, shape = new THREE.Shape(), a = 0.125, b = 0.15, c = 0.045;
+    shape.moveTo(-a + c, -b); shape.lineTo(a - c, -b); shape.quadraticCurveTo(a, -b, a, -b + c); shape.lineTo(a, b - c); shape.quadraticCurveTo(a, b, a - c, b); shape.lineTo(-a + c, b); shape.quadraticCurveTo(-a, b, -a, b - c); shape.lineTo(-a, -b + c); shape.quadraticCurveTo(-a, -b, -a + c, -b);
+    g.add(part(new THREE.ExtrudeGeometry(shape, { depth: 0.25, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: 4 }), "#c3ccd4", 0, 1.705, -0.085, steel));
+    box(0.205, 0.085, 0.02, "#10171d", 0, 1.735, 0.181); for (const x of [-0.05, 0.05]) g.add(ball("#25d8f5", x, 1.735, 0.192, 0.021, 0.021, 0.008, light));
+    for (let i = 0; i < 5; i++) box(0.014, 0.026, 0.012, i % 2 ? "#25d8f5" : "#3b444d", -0.05 + i * 0.025, 1.62, 0.183, i % 2 ? light : {});
+    for (const x of [-0.148, 0.148]) { const m = part(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 24), "#59636d", x, 1.71, 0.04, steel); m.rotation.z = Math.PI / 2; g.add(m); }
+    g.add(part(new THREE.CylinderGeometry(0.006, 0.006, 0.1, 10), "#59636d", 0, 1.91, 0.04, steel), ball("#ff5a3c", 0, 1.97, 0.04, 0.02, 0.02, 0.02, { emissive: "#ff5a3c", emissiveIntensity: 1.2 }));
+  }
+  if (kind === 2) {
+    g.add(ball("#f3f5f6", 0, 1.7, 0.035, 0.18, 0.187, 0.19, { roughness: 0.35 }), ball("#e2a63c", 0, 1.71, 0.098, 0.152, 0.13, 0.152, { roughness: 0.08, metalness: 0.55, emissive: "#6b3d08", emissiveIntensity: 0.6 }));
+    const ring = part(new THREE.TorusGeometry(0.115, 0.02, 14, 40), "#59636d", 0, 1.535, 0.02); ring.rotation.x = Math.PI / 2; g.add(ring);
+    for (const x of [-0.178, 0.178]) { const m = part(new THREE.CylinderGeometry(0.036, 0.036, 0.03, 20), "#e8622c", x, 1.7, 0.03); m.rotation.z = Math.PI / 2; g.add(m); }
+  }
+  if (kind === 3) {
+    const skin = "#557483"; g.add(ball(skin, 0, 1.74, 0.03, 0.14, 0.185, 0.165, { roughness: 0.35 }), ball(skin, 0, 1.79, 0.13, 0.092, 0.07, 0.19, { roughness: 0.35 }), ball("#eef3f3", 0, 1.635, 0.075, 0.122, 0.075, 0.145, { roughness: 0.4 }), ball("#7d1f2a", 0, 1.688, 0.105, 0.108, 0.038, 0.128));
+    for (let i = 0; i < 11; i++) { const a = -1.15 + i * 0.23, x = Math.sin(a) * 0.107, z = 0.105 + Math.cos(a) * 0.127; for (const up of [1, -1]) { const m = part(new THREE.ConeGeometry(0.0125, 0.032, 6), "#ffffff", x, 1.688 + up * 0.02, z); if (up > 0) m.rotation.x = Math.PI; g.add(m); } }
+    for (const x of [-1, 1]) g.add(ball("#f4f7f7", x * 0.098, 1.8, 0.128, 0.027, 0.029, 0.024), ball("#0a0d10", x * 0.102, 1.799, 0.142, 0.018, 0.021, 0.018, { roughness: 0.05 }), ball("#ffffff", x * 0.1, 1.807, 0.159, 0.005, 0.005, 0.005, { emissive: "#ffffff" }));
+  }
+  if (kind === 4) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, m = part(new THREE.ConeGeometry(0.03, 0.12 + 0.05 * (i % 3), 7), i % 2 ? "#ff8a1e" : "#ffc52e", Math.sin(a) * 0.05, 1.86, 0.02 + Math.cos(a) * 0.06, { emissive: i % 2 ? "#ff5a0a" : "#ff9d1e", emissiveIntensity: 1.3 }); m.rotation.set(Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4); g.add(m); }
+  if (kind === 5) { const m = part(new THREE.TorusGeometry(0.125, 0.011, 14, 56), "#fff0b0", 0, 1.94, 0.02, { emissive: "#ffd860", emissiveIntensity: 1.2 }); m.rotation.x = Math.PI / 2 - 0.12; g.add(m); }
+  return g;
+}
+function avatarBack(kind) {
+  const g = new THREE.Group();
+  if (kind === 2) { g.add(part(new THREE.BoxGeometry(0.27, 0.36, 0.13), "#dfe5e8", 0, 1.3, -0.165)); for (const x of [-0.08, 0.08]) g.add(part(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 20), "#e8622c", x, 1.3, -0.25)); }
+  if (kind === 3) { const s = new THREE.Shape(); s.moveTo(0.13, 0); s.quadraticCurveTo(0.06, 0.12, -0.03, 0.23); s.quadraticCurveTo(-0.02, 0.09, -0.12, 0); const m = part(new THREE.ExtrudeGeometry(s, { depth: 0.016, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005 }), "#46626f", 0.008, 1.33, -0.075); m.rotation.set(-Math.PI / 2, 0, Math.PI / 2); m.rotation.order = "ZYX"; m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(0, 0, -1), V(-1, 0, 0))); g.add(m); }
+  if (kind === 5) for (const k of [1, -1]) for (let i = 0; i < 6; i++) {
+    const L = 0.86 - i * 0.1, s = new THREE.Shape(); s.moveTo(0, -0.03); s.quadraticCurveTo(L * 0.6, -0.075, L, 0.02); s.quadraticCurveTo(L * 0.5, 0.06, 0, 0.03);
+    const m = part(new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: false }), i % 2 ? "#ffe9a6" : "#f3c14a", k * 0.05, 1.42 - i * 0.028, -0.115 - i * 0.008, { metalness: 0.4, roughness: 0.3, emissive: "#b87608", emissiveIntensity: 0.45 }), a = 0.85 - i * 0.28;
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(k * Math.cos(a), Math.sin(a), -0.28).normalize(), V(-k * Math.sin(a), Math.cos(a), 0), V(0, 0, k))); g.add(m);
+  }
+  return g;
+}
 function buildGeometry() {
   let at = 4 + headLength;
   const n = info.verts, take = (Type, count) => { const a = new Type(buffer.slice(at, at + count * Type.BYTES_PER_ELEMENT)); at += a.byteLength; return a; };
@@ -129,18 +175,20 @@ export function createSurfer() {
   const group = new THREE.Group(), spin = new THREE.Group();
   const bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = true; return b; });
   const inverse = BONES.map(([a]) => new THREE.Matrix4().makeTranslation(-J[a].x, -J[a].y, -J[a].z));
-  const mesh = new THREE.SkinnedMesh(buildGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }));
+  const mesh = new THREE.SkinnedMesh(buildGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 })), glow = { value: 0 };
+  // Bright colours can shine by themselves (lava, robot lights).
+  mesh.material.onBeforeCompile = s => { s.uniforms.uGlow = glow; s.fragmentShader = "uniform float uGlow;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * uGlow * smoothstep(0.25, 0.7, max(vColor.r, vColor.b) - min(vColor.r, vColor.b));"); };
   mesh.frustumCulled = false;
   bones.forEach(b => mesh.add(b));
   mesh.bind(new THREE.Skeleton(bones, inverse), new THREE.Matrix4());
   let board = null, kind = -1;
   let painted = "";
-  function setBoard(k) {
-    const now = PERSONAL.includes(k) ? paintedInitials() : "";
+  function setBoard(k, text = paintedInitials()) {
+    const now = PERSONAL.includes(k) ? text : "";
     if (k === kind && now === painted) return;
     painted = now;
     if (board) { spin.remove(board); board.geometry.dispose(); board.material.map.dispose(); }
-    board = buildBoard(kind = k); board.position.y = 0.05; spin.add(board);
+    board = buildBoard(kind = k, text); board.position.y = 0.05; spin.add(board);
   }
   setBoard(0); spin.add(mesh); group.add(spin);
   const now = POSES.prone();
@@ -184,19 +232,22 @@ export function createSurfer() {
       place(11 + n, an, an.clone().add(toe), V(0, 1, 0));
     });
   }
-  let look = "", extras = null;
+  let look = "", extras = null, back = null;
   function setWear(w) {
-    const key = [w.suit, w.hat, w.shades, w.hair].join();
+    const key = [w.suit, w.hat, w.shades, w.hair, w.avatar].join();
     if (key === look) return;
     look = key;
+    const special = AVATARS[w.avatar || 0];
     const { region } = mesh.geometry.userData, p = mesh.geometry.attributes.position, c = mesh.geometry.attributes.color, hair = hex(HAIR[w.hair]);
     for (let i = 0; i < region.length; i++) {
-      const r = region[i], v = r === 3 ? hair : r === 1 || r === 2 ? SUITS[w.suit](p.getX(i), p.getY(i), p.getZ(i), r === 2) : null;
+      const r = region[i], v = special ? (r === 6 ? COLORS[6] : special.color(p.getX(i), p.getY(i), p.getZ(i), r)) : r !== 1 && r !== 2 && r !== 3 ? COLORS[r] : r === 3 ? hair : r === 1 || r === 2 ? SUITS[w.suit](p.getX(i), p.getY(i), p.getZ(i), r === 2) : null;
       if (v) c.setXYZ(i, v.r, v.g, v.b);
     }
     c.needsUpdate = true;
-    if (extras) bones[2].remove(extras);
-    extras = new THREE.Group(); extras.position.copy(J.neck).negate(); extras.add(buildHat(w.hat), buildShades(w.shades)); bones[2].add(extras);
+    mesh.material.metalness = special ? special.metal : 0; mesh.material.roughness = special ? special.rough : 0.42; glow.value = special ? special.glow : 0;
+    for (const old of [extras, back]) if (old) { old.removeFromParent(); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+    back = avatarBack(w.avatar); back.position.copy(J.mid).negate(); bones[1].add(back);
+    extras = new THREE.Group(); extras.position.copy(J.neck).negate(); if (special) extras.add(avatarHead(w.avatar)); if (!special?.covers) extras.add(buildHat(w.hat), buildShades(w.shades)); bones[2].add(extras);
   }
   return { group, spin, mesh, update, setBoard, setWear, board: () => board };
 }

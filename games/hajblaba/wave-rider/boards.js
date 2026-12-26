@@ -104,7 +104,13 @@ export const paintedInitials = () => initials;
 export function setInitials(text) { if (text === initials) return; initials = text; for (const k of PERSONAL) delete pictures[k]; }
 const halfWidth = (kind, t) => 0.262 * LOOKS[kind][2] * Math.pow(Math.sin(Math.PI * Math.min(1, 0.09 + t * 0.91)), LOOKS[kind][3]) * (1 - 0.1 * t);
 const pictures = [];
-function picture(kind) {
+function picture(kind, text = initials) {
+  if (text !== initials && PERSONAL.includes(kind)) {
+    // Another player's board: paint it with their initials.
+    const mine = initials, kept = pictures[kind]; initials = text; delete pictures[kind];
+    const theirs = picture(kind); initials = mine; if (kept) pictures[kind] = kept; else delete pictures[kind];
+    return theirs;
+  }
   if (pictures[kind]) return pictures[kind];
   const p = document.createElement("canvas"), c = p.getContext("2d"); p.width = W; p.height = H;
   ART[LOOKS[kind][0]](c);
@@ -120,7 +126,7 @@ export function boardImage(kind) {
   c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 2; c.stroke();
   return out;
 }
-export function buildBoard(kind = 0) {
+export function buildBoard(kind = 0, text = initials) {
   const L = 1.95 * LOOKS[kind][1], pos = [], uv = [], idx = [], A = 64, B = 28;
   for (let i = 0; i <= A; i++) {
     const t = i / A, x = (t - 0.5) * L, w = halfWidth(kind, t);
@@ -134,7 +140,7 @@ export function buildBoard(kind = 0) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
-  const map = new THREE.CanvasTexture(picture(kind)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const map = new THREE.CanvasTexture(picture(kind, text)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const mesh = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ map, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.12, side: THREE.DoubleSide }));
   const fin = new THREE.Shape(); fin.moveTo(0.07, 0); fin.quadraticCurveTo(0, -0.05, -0.05, -0.13); fin.quadraticCurveTo(-0.05, -0.04, -0.04, 0);
   for (const [x, z] of [[-0.42, 0], [-0.34, 0.12], [-0.34, -0.12]]) {

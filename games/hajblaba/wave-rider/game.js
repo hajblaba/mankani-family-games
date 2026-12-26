@@ -45,6 +45,8 @@ const GEAR = {
   shades: [item("No shades", 0, 0), item("Black", 60, 1), item("Red mirror", 150, 2), item("Ice blue", 250, 2), item("Neon green", 350, 3), item("Gold", 900, 5)],
   hair: [item("Dark brown", 0, 0), item("Sun-bleached", 60, 1), item("Jet black", 60, 1), item("Copper", 120, 1), item("Ocean blue", 260, 2), item("Hot pink", 260, 2)],
   pose: [item("Relaxed", 0, 0), item("Wave hello", 50, 1), item("Arms up", 150, 2), item("Strong", 250, 2), item("Dance", 450, 3)],
+  // Avatars unlock once you have this many coins, and you keep the coins.
+  avatar: [item("Surfer", 0, 0), item("Robot", 50000, 10), item("Astronaut", 100000, 12), item("Shark", 250000, 15), item("Lava titan", 500000, 18), item("Golden legend", 1000000, 25)],
 };
 const TABS = Object.keys(GEAR);
 const itemOrder = c => GEAR[c].map((x, i) => i).sort((a, b) => GEAR[c][a].price - GEAR[c][b].price);
@@ -66,7 +68,7 @@ const KEYS = ["up", "down", "left", "right"];
 
 // "save" is what was stored last time: coins, level, boards and progress.
 function newGame(random = Math.random, save = {}) {
-  const g = { random, coins: 0, rides: 0, level: 1, wavesDone: 0, tricksDone: 0, board: 0, owned: [0], tab: "board", ...save, time: 0, events: [], prev: {} };
+  const g = { random, coins: 0, rides: 0, level: 1, wavesDone: 0, tricksDone: 0, board: 0, owned: [0], tab: "board", ...save, time: 0, events: [], prev: {}, did: { trick: 0, wave: 0 } };
   // Older saves have no outfits yet.
   const wear = {}, got = {};
   for (const c of TABS) if (c !== "board") {
@@ -82,6 +84,26 @@ function newGame(random = Math.random, save = {}) {
   return g;
 }
 const saveOf = g => ({ coins: g.coins, rides: g.rides, level: g.level, wavesDone: g.wavesDone, tricksDone: g.tricksDone, board: g.board, owned: g.owned, wear: g.wear, got: g.got, name: g.name, initials: g.initials });
+// What other players on the same server see of you.
+const MODES = ["menu", "paddle", "ride", "crash", "wash"], ACTS = ["prone", "duck", "sit", "belly", "tumble", "ride", "air", "tuck", "grab", "glide"];
+const shareOf = (g, body = {}) => ({
+  name: g.name || "Surfer", initials: initialsOf(g), board: g.board, suit: g.wear.suit, hat: g.wear.hat, shades: g.wear.shades, hair: g.wear.hair, avatar: g.wear.avatar, pose: g.wear.pose,
+  mode: g.mode, d: g.d, phase: g.phase || 0, y: g.y || 0, level: g.level, coins: g.coins, trick: g.did.trick, wave: g.did.wave, act: "prone", angle: 0, q: [0, 0, 0, 1], ...body,
+});
+// Never trust what arrives over the internet: keep only sensible values.
+function cleanPlayer(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : Math.max(lo, Math.min(hi, 0));
+  const pick = (v, list) => Number.isInteger(v) && list[v] ? v : 0, one = (v, list) => list.includes(v) ? v : list[0], text = v => typeof v === "string" ? v.slice(0, 200) : "";
+  const q = Array.isArray(raw.q) && raw.q.length === 4 ? raw.q.map(v => num(v, -1, 1)) : [0, 0, 0, 1];
+  return {
+    name: cleanName(text(raw.name)) || "Surfer", initials: cleanInitials(text(raw.initials)) || "WR", board: pick(raw.board, BOARDS),
+    suit: pick(raw.suit, GEAR.suit), hat: pick(raw.hat, GEAR.hat), shades: pick(raw.shades, GEAR.shades), hair: pick(raw.hair, GEAR.hair), avatar: pick(raw.avatar, GEAR.avatar), pose: pick(raw.pose, GEAR.pose),
+    mode: one(raw.mode, MODES), act: one(raw.act, ACTS), d: num(raw.d, 0, 1000), phase: num(raw.phase, -1e6, 1e6), y: num(raw.y, 0, 20), angle: num(raw.angle, -20, 20),
+    level: Math.floor(num(raw.level, 1, 9999)), coins: Math.floor(num(raw.coins, 0, 1e9)), trick: Math.floor(num(raw.trick, 0, 1e9)), wave: Math.floor(num(raw.wave, 0, 1e9)),
+    q: q.some(v => Math.abs(v) > 0.01) ? q : [0, 0, 0, 1],
+  };
+}
 const standing = g => g.rides >= BELLY_WAVES;
 // kind says how to show it: wave, trick, level (celebrated), bad or info.
 function say(g, text, coins = 0, kind = "info", detail = "") {
@@ -226,6 +248,7 @@ function land(g) {
   }
   if (g.grabTime > 0.3) { names.push("Grab"); coins += 5; }
   if (g.glideTime > 0.4) { names.push("Glide"); coins += Math.round(g.glideTime * 6); }
+  if (coins) g.did.trick++;
   if (coins) g.tricksDone += n + (g.grabTime > 0.3) + (g.glideTime > 0.4);
   else { names.push("Clean jump"); coins = 3; }
   const goal = levelInfo(g.level).tricks, praise = coins >= 40 ? "Unbelievable! " : coins >= 20 ? "Amazing! " : "";
@@ -235,6 +258,7 @@ function land(g) {
 function finishRide(g) {
   g.rides++;
   g.wavesDone++;
+  g.did.wave++;
   const goal = levelInfo(g.level);
   say(g, "You rode it to the end!", SIZES[g.size].coins, "wave", g.wavesDone >= goal.waves ? "Wave goal complete!" : `Wave ${g.wavesDone} of ${goal.waves}`);
   g.levelUp = g.wavesDone >= goal.waves && g.tricksDone >= goal.tricks;
@@ -269,7 +293,7 @@ function pickItem(g, i) {
 function buyPicked(g) {
   const { price } = GEAR[g.tab][g.pick];
   if (ownedOf(g, g.tab).includes(g.pick) || price > g.coins) return false;
-  g.coins -= price;
+  if (g.tab !== "avatar") g.coins -= price;
   if (g.tab === "board") g.owned = [...g.owned, g.pick]; else g.got[g.tab] = [...g.got[g.tab], g.pick];
   pickItem(g, g.pick);
   return true;

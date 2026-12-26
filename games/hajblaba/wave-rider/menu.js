@@ -1,9 +1,9 @@
 // The menu: dress your surfer, choose a board, see your skills and goals. Inspired by the Ski game's menu.
 import * as THREE from "./vendor/three.module.min.js";
-import { boardImage, PERSONAL, paintedInitials } from "./boards.js?v=5";
-import { createSurfer, buildHat, buildShades } from "./surfer.js?v=5";
+import { boardImage, PERSONAL, paintedInitials } from "./boards.js?v=6";
+import { createSurfer, buildHat, buildShades } from "./surfer.js?v=6";
 const $ = id => document.getElementById(id);
-const NAMES = { board: "Boards", suit: "Wetsuit", hat: "Hats", shades: "Shades", hair: "Hair", pose: "Pose" };
+const NAMES = { board: "Boards", suit: "Wetsuit", hat: "Hats", shades: "Shades", hair: "Hair", pose: "Pose", avatar: "Avatar" };
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 // ---------- Little pictures of every item, drawn a few at a time so the game starts quickly ----------
@@ -17,12 +17,12 @@ function takePicture([c, i]) {
     renderer.setSize(180, 180, false); renderer.toneMapping = THREE.ACESFilmicToneMapping; light.position.set(2, 3, 4); model.board().visible = false;
     scene.add(new THREE.HemisphereLight("#e8f1f8", "#5d7a84", 2.4), light, model.group); studio = { renderer, scene, camera, model };
   }
-  const { renderer, scene, camera, model } = studio, wear = { suit: 0, hat: 0, shades: 0, hair: 0 };
-  const alone = (c === "hat" && i ? buildHat(i) : c === "shades" && i ? buildShades(i) : null), at = (x, y, z, look) => { camera.position.set(x, y, z); camera.lookAt(0, look, c === "suit" || c === "pose" ? 0 : 0.05); };
+  const { renderer, scene, camera, model } = studio, wear = { suit: 0, hat: 0, shades: 0, hair: 0, avatar: 0 };
+  const alone = (c === "hat" && i ? buildHat(i) : c === "shades" && i ? buildShades(i) : null), at = (x, y, z, look) => { camera.position.set(x, y, z); camera.lookAt(0, look, c === "suit" || c === "pose" || c === "avatar" ? 0 : 0.05); };
   if (c in wear) wear[c] = i;
   model.group.visible = !alone; model.setWear(wear);
   for (let n = 0; n < 30; n++) model.update(c === "pose" ? GEAR.pose[i].name : "Relaxed", 0.1, 0.3);
-  if (c === "suit") at(0.7, 1.15, 3.1, 1.02); else if (c === "pose") at(0, 1.1, 5, 1.0); else if (c === "hat" && alone) at(0.35, 1.93, 1.15, 1.77); else if (c === "shades" && alone) at(0.16, 1.74, 0.62, 1.69); else at(0.28, 1.72, 0.98, 1.69);
+  if (c === "avatar") at(0.75, 1.6, 2.7, 1.42); else if (c === "suit") at(0.7, 1.15, 3.1, 1.02); else if (c === "pose") at(0, 1.1, 5, 1.0); else if (c === "hat" && alone) at(0.35, 1.93, 1.15, 1.77); else if (c === "shades" && alone) at(0.16, 1.74, 0.62, 1.69); else at(0.28, 1.72, 0.98, 1.69);
   if (alone) scene.add(alone);
   renderer.render(scene, camera);
   if (alone) scene.remove(alone);
@@ -59,7 +59,7 @@ export function drawMenu(game, actions) {
   $("result").hidden = !game.result;
   if (game.result) { $("resultTitle").textContent = game.result.title; $("resultText").textContent = game.result.text; }
   $("tabs").replaceChildren(...TABS.map(c => {
-    const b = make("button", "tab" + (c === game.tab ? " on" : "")); b.append(make("b", "", NAMES[c]), picture(c, wornOf(game, c)));
+    const b = make("button", "tab " + c + (c === game.tab ? " on" : "")); b.append(make("b", "", NAMES[c]), picture(c, wornOf(game, c)));
     if (canBuy(game, c)) { const dot = make("span", "new", "+"); dot.title = "Something new you can buy"; b.append(dot); }
     b.setAttribute("aria-pressed", c === game.tab);
     b.onclick = () => { b.blur(); pickTab(game, c); actions.click(); };
@@ -78,7 +78,7 @@ export function drawMenu(game, actions) {
   $("menuPrize").textContent = `Prize: ${20 * game.level} coins`;
   $("items").replaceChildren(...itemOrder(game.tab).map(i => {
     const x = GEAR[game.tab][i], have = ownedOf(game, game.tab).includes(i), b = make("button", "item" + (i === game.pick ? " on" : "") + (have ? "" : " locked"));
-    b.append(picture(game.tab, i), make("b", "", x.name), make("small", "", have ? (wornOf(game, game.tab) === i ? "Using" : "Yours") : `${x.price.toLocaleString()} coins`));
+    b.append(picture(game.tab, i), make("b", "", x.name), make("small", "", have ? (wornOf(game, game.tab) === i ? "Using" : "Yours") : `${game.tab === "avatar" ? "Have " : ""}${x.price.toLocaleString()} coins`));
     b.onclick = () => { b.blur(); pickItem(game, i); actions.click(); };
     return b;
   }));
@@ -86,6 +86,6 @@ export function drawMenu(game, actions) {
   strip.scrollTo({ left, behavior: slide ? "instant" : "smooth" });
   const x = GEAR[game.tab][game.pick], have = ownedOf(game, game.tab).includes(game.pick), short = x.price - game.coins;
   $("buy").hidden = have; $("buy").classList.toggle("poor", short > 0);
-  $("buy").textContent = short > 0 ? `Need ${short.toLocaleString()} more coins` : `Buy for ${x.price.toLocaleString()}`;
-  $("upHint").textContent = have || short > 0 ? "Play" : "Buy";
+  $("buy").textContent = short > 0 ? `Need ${short.toLocaleString()} more coins` : game.tab === "avatar" ? `Unlock ${x.name}` : `Buy for ${x.price.toLocaleString()}`;
+  $("upHint").textContent = have || short > 0 ? "Play" : game.tab === "avatar" ? "Unlock" : "Buy";
 }

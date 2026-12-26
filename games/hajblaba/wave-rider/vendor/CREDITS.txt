@@ -1,2 +1,4 @@
 three.module.min.js: three.js, MIT licence, see three-LICENSE.txt
 ../surfer.bin: made from the MakeHuman base mesh and body shapes (makehumancommunity.org), released as CC0 1.0 (public domain)
+
+peerjs.min.js: PeerJS 1.5.5 (MIT), connects players to each other. See peerjs-LICENSE.txt.

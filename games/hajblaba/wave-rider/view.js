@@ -1,9 +1,10 @@
 // Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
 import * as THREE from "./vendor/three.module.min.js";
-import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=5";
-import { drawMenu } from "./menu.js?v=5";
-import { boardImage, setInitials } from "./boards.js?v=5";
-import { createSurfer } from "./surfer.js?v=5";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=6";
+import { drawMenu } from "./menu.js?v=6";
+import { boardImage, setInitials } from "./boards.js?v=6";
+import { createFriends } from "./friends.js?v=6";
+import { createSurfer } from "./surfer.js?v=6";
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -159,7 +160,7 @@ for (let i = 0; i < 13; i++) {
 }
 for (const x of [-2, 2]) for (const z of [1, -1.2]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.4, 14), new THREE.MeshStandardMaterial({ color: "#6d4d32", roughness: 0.9 })); post.position.set(x, DECK - 0.75, z); deck.add(post); }
 scene.add(deck);
-function wearNow(g) { surfer.setBoard(shownOf(g, "board")); surfer.setWear({ suit: shownOf(g, "suit"), hat: shownOf(g, "hat"), shades: shownOf(g, "shades"), hair: shownOf(g, "hair") }); }
+function wearNow(g) { surfer.setBoard(shownOf(g, "board")); surfer.setWear({ suit: shownOf(g, "suit"), hat: shownOf(g, "hat"), shades: shownOf(g, "shades"), hair: shownOf(g, "hair"), avatar: shownOf(g, "avatar") }); }
 function animateMenu(dt) {
   const g = game, t = uniforms.uTime.value += dt, W = uniforms.uWaves.value;
   carry.mode = "menu"; carry.cut = true; carry.ride = 0; carry.dip = 0; carry.fade = 0;
@@ -176,7 +177,7 @@ function animateMenu(dt) {
   surfer.update(GEAR.pose[shownOf(g, "pose")].name, dt, t);
   // Step back on tall screens so everything fits between the panels.
   const portrait = camera.aspect < 1, away = portrait ? 5.6 : 5.1;
-  camera.position.set(0.05, 1.95, away); camera.lookAt(0.05, camera.aspect < 0.62 ? -0.25 : portrait ? 0.62 : 1.18, 0);
+  camera.position.set(0.05, 1.95, away); camera.lookAt(0.05, camera.aspect < 0.62 ? -0.25 : portrait ? 0.45 : 1.18, 0);
   $("fade").style.opacity = 0; $("under").style.opacity = 0;
   moveSpray(dt, V(0, 0, 0)); updateSky(dt);
 }
@@ -244,7 +245,8 @@ function animate(dt) {
   wearNow(g);
   surfer.board().position.set(tumbling ? -0.9 : 0, tumbling ? 0.5 : 0.05, tumbling ? 0.8 : 0); surfer.board().rotation.set(0, roll * 0.7, 0);
   surfer.spin.position.set(0.6 * Math.sin(angle), 0.6 - 0.6 * Math.cos(angle), 0);
-    surfer.update(name, dt, uniforms.uTime.value * (!riding && !held.up ? 0.25 : 1));
+  carry.act = name; carry.angle = angle;
+  surfer.update(name, dt, uniforms.uTime.value * (!riding && !held.up ? 0.25 : 1));
   uniforms.uSurfer.value.set(water.x, water.y, water.z, tumbling ? 0 : 1 / (1 + (g.y || 0)));
   uniforms.uTrail.value.set(riding && !g.air ? r : (uniforms.uTrail.value.x * (1 - damp(2, dt))), wave.front, g.phase || 0, 0.9);
 
@@ -286,7 +288,7 @@ const touch = navigator.maxTouchPoints > 0;
 if (touch) {
   document.body.classList.add("touch");
   // Stop iPad and phone gestures (zoom, scroll, text magnifier) from interrupting the game.
-  document.addEventListener("touchmove", e => { if (!e.target.closest("#items, #tabs, #how, #who, aside")) e.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", e => { if (!e.target.closest("#items, #tabs, #how, #who, #friends, aside")) e.preventDefault(); }, { passive: false });
   for (const t of ["gesturestart", "dblclick"]) document.addEventListener(t, e => e.preventDefault());
   // Sound on iPad may only start or resume after a tap.
   document.addEventListener("touchend", () => { if (audio && audio.ctx.state !== "running") audio.ctx.resume(); });
@@ -441,6 +443,10 @@ $("stage").addEventListener("pointerdown", e => { room.drag = true; dragX = e.cl
 $("stage").addEventListener("pointermove", e => { if (room.drag) { room.turn += (e.clientX - dragX) * 0.012; dragX = e.clientX; } });
 for (const t of ["pointerup", "pointercancel"]) $("stage").addEventListener(t, () => { room.drag = false; room.turn = Math.atan2(Math.sin(room.turn), Math.cos(room.turn)); });
 
+const friends = createFriends({ scene, camera, share: () => shareOf(game, { act: carry.act || "prone", angle: carry.angle || 0, q: turn.toArray() }) });
+const showInvite = () => { if (friends.invited && !friends.role) $("friends").showModal(); };
+if ($("who").open) $("who").addEventListener("close", showInvite, { once: true }); else showInvite();
+
 let bank = 0;
 function advance(dt, draw = true) {
   {
@@ -453,7 +459,7 @@ function advance(dt, draw = true) {
       bank -= 1 / 120;
     }
   }
-  animate(dt); hud(dt); if (!$("who").open) setInitials(initialsOf(game)); drawMenu(game, actions); if (touch) labels(); mixSound();
+  animate(dt); friends.update(game, dt, uniforms.uTime.value, carry.ride, uniforms.uRide.value); hud(dt); if (!$("who").open) setInitials(initialsOf(game)); drawMenu(game, actions); if (touch) labels(); mixSound();
   if (draw) renderer.render(scene, camera);
 }
 let last = performance.now(), running = true;
@@ -469,4 +475,4 @@ function loop(now) {
 requestAnimationFrame(loop);
 $("loading").hidden = true;
 // Used by the automatic tests.
-window.waveRider = { get game() { return game; }, set game(g) { game = g; }, advance, stop() { running = false; }, canvas: renderer.domElement };
+window.waveRider = { get game() { return game; }, set game(g) { game = g; }, advance, friends, stop() { running = false; }, canvas: renderer.domElement };
