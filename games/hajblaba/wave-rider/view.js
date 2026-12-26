@@ -1,11 +1,11 @@
 // Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
 import * as THREE from "./vendor/three.module.min.js";
-import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=7";
-import { drawMenu } from "./menu.js?v=7";
-import { boardImage, setInitials } from "./boards.js?v=7";
-import { createFriends } from "./friends.js?v=7";
-import { createObstacles } from "./obstacles.js?v=7";
-import { createSurfer } from "./surfer.js?v=7";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=8";
+import { drawMenu } from "./menu.js?v=8";
+import { boardImage, setInitials } from "./boards.js?v=8";
+import { createFriends } from "./friends.js?v=8";
+import { createObstacles } from "./obstacles.js?v=8";
+import { createSurfer } from "./surfer.js?v=8";
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -161,7 +161,7 @@ for (let i = 0; i < 13; i++) {
 }
 for (const x of [-2, 2]) for (const z of [1, -1.2]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.4, 14), new THREE.MeshStandardMaterial({ color: "#6d4d32", roughness: 0.9 })); post.position.set(x, DECK - 0.75, z); deck.add(post); }
 scene.add(deck);
-function wearNow(g) { surfer.setBoard(shownOf(g, "board")); surfer.setWear({ suit: shownOf(g, "suit"), hat: shownOf(g, "hat"), shades: shownOf(g, "shades"), hair: shownOf(g, "hair"), avatar: shownOf(g, "avatar") }); }
+function wearNow(g) { surfer.setBoard(shownOf(g, "board")); surfer.setWear({ body: shownOf(g, "body"), suit: shownOf(g, "suit"), hat: shownOf(g, "hat"), shades: shownOf(g, "shades"), hair: shownOf(g, "hair"), avatar: shownOf(g, "avatar") }); }
 function animateMenu(dt) {
   const g = game, t = uniforms.uTime.value += dt, W = uniforms.uWaves.value;
   carry.mode = "menu"; carry.cut = true; carry.ride = 0; carry.dip = 0; carry.fade = 0;
@@ -435,6 +435,7 @@ function previewName() {
 function askName() {
   $("nameBox").value = game.name || ""; $("initialsBox").value = game.initials;
   typedInitials = !!game.name && game.initials !== initialsFrom(game.name);
+  for (const r of $("whoForm").elements.kind) r.checked = (r.value === "girl") === !!game.wear.body;
   $("skipName").textContent = game.name ? "Cancel" : "Skip for now";
   $("who").showModal(); previewName();
 }
@@ -443,6 +444,8 @@ $("initialsBox").addEventListener("input", () => { typedInitials = $("initialsBo
 $("whoForm").addEventListener("submit", e => {
   e.preventDefault();
   if (!cleanName($("nameBox").value)) return $("nameBox").focus();
+  const girl = $("whoForm").elements.kind.value === "girl";
+  if (girl !== !!game.wear.body) { game.wear.body = girl ? 1 : 0; if (game.tab === "body") game.pick = game.wear.body; }
   setName(game, $("nameBox").value, $("initialsBox").value); $("who").close();
 });
 $("skipName").addEventListener("click", () => $("who").close());

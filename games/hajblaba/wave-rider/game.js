@@ -39,6 +39,7 @@ function setName(g, name, letters) {
 }
 const item = (name, price, style) => ({ name, price, style });
 const GEAR = {
+  body: [item("Boy", 0, 0), item("Ponytail girl", 0, 0), item("Long hair girl", 0, 0), item("Braids girl", 0, 0)],
   board: BOARDS,
   suit: [item("Classic black", 0, 0), item("Deep blue", 100, 2), item("Lifeguard", 200, 3), item("Sunset fade", 350, 4), item("Zebra", 550, 5), item("Reef camo", 700, 5), item("Neon", 1000, 7), item("Gold rush", 2000, 9)],
   hat: [item("No hat", 0, 0), item("Surf cap", 80, 1), item("Bucket hat", 180, 2), item("Straw hat", 300, 3), item("Shark fin", 600, 5), item("Crown", 1800, 8)],
@@ -72,7 +73,8 @@ function newGame(random = Math.random, save = {}) {
   // Older saves have no outfits yet.
   const wear = {}, got = {};
   for (const c of TABS) if (c !== "board") {
-    got[c] = Array.isArray(g.got?.[c]) ? g.got[c] : [0];
+    got[c] = Array.isArray(g.got?.[c]) ? [...g.got[c]] : [];
+    GEAR[c].forEach((x, i) => { if (!x.price && !got[c].includes(i)) got[c].push(i); }); // free things belong to everyone
     wear[c] = got[c].includes(g.wear?.[c]) && GEAR[c][g.wear[c]] ? g.wear[c] : 0;
   }
   Object.assign(g, { wear, got });
@@ -87,7 +89,7 @@ const saveOf = g => ({ coins: g.coins, rides: g.rides, level: g.level, wavesDone
 // What other players on the same server see of you.
 const MODES = ["menu", "paddle", "ride", "crash", "wash"], ACTS = ["prone", "duck", "sit", "belly", "tumble", "ride", "air", "tuck", "grab", "glide"];
 const shareOf = (g, body = {}) => ({
-  name: g.name || "Surfer", initials: initialsOf(g), board: g.board, suit: g.wear.suit, hat: g.wear.hat, shades: g.wear.shades, hair: g.wear.hair, avatar: g.wear.avatar, pose: g.wear.pose,
+  name: g.name || "Surfer", initials: initialsOf(g), board: g.board, body: g.wear.body, suit: g.wear.suit, hat: g.wear.hat, shades: g.wear.shades, hair: g.wear.hair, avatar: g.wear.avatar, pose: g.wear.pose,
   mode: g.mode, d: g.d, phase: g.phase || 0, y: g.y || 0, level: g.level, coins: g.coins, trick: g.did.trick, wave: g.did.wave, act: "prone", angle: 0, q: [0, 0, 0, 1], ...body,
 });
 // Never trust what arrives over the internet: keep only sensible values.
@@ -98,7 +100,7 @@ function cleanPlayer(raw) {
   const q = Array.isArray(raw.q) && raw.q.length === 4 ? raw.q.map(v => num(v, -1, 1)) : [0, 0, 0, 1];
   return {
     name: cleanName(text(raw.name)) || "Surfer", initials: cleanInitials(text(raw.initials)) || "WR", board: pick(raw.board, BOARDS),
-    suit: pick(raw.suit, GEAR.suit), hat: pick(raw.hat, GEAR.hat), shades: pick(raw.shades, GEAR.shades), hair: pick(raw.hair, GEAR.hair), avatar: pick(raw.avatar, GEAR.avatar), pose: pick(raw.pose, GEAR.pose),
+    body: pick(raw.body, GEAR.body), suit: pick(raw.suit, GEAR.suit), hat: pick(raw.hat, GEAR.hat), shades: pick(raw.shades, GEAR.shades), hair: pick(raw.hair, GEAR.hair), avatar: pick(raw.avatar, GEAR.avatar), pose: pick(raw.pose, GEAR.pose),
     mode: one(raw.mode, MODES), act: one(raw.act, ACTS), d: num(raw.d, 0, 1000), phase: num(raw.phase, -1e6, 1e6), y: num(raw.y, 0, 20), angle: num(raw.angle, -20, 20),
     level: Math.floor(num(raw.level, 1, 9999)), coins: Math.floor(num(raw.coins, 0, 1e9)), trick: Math.floor(num(raw.trick, 0, 1e9)), wave: Math.floor(num(raw.wave, 0, 1e9)),
     q: q.some(v => Math.abs(v) > 0.01) ? q : [0, 0, 0, 1],

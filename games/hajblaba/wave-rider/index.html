@@ -61,7 +61,7 @@ kbd{display:inline-grid;place-items:center;min-width:36px;height:36px;border-rad
 #tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(2,minmax(0,118px));grid-auto-rows:minmax(0,132px);gap:12px;align-content:start;min-height:0}
 #menu .tab{position:relative;display:flex;flex-direction:column;align-items:center;min-height:0;padding:0;border-radius:16px;background:linear-gradient(#1b8d9b,#0c4b63);color:#fff;box-shadow:0 5px 0 #062f42;transition:transform .12s}
 .tab b{width:100%;padding:4px 0;border-radius:16px 16px 0 0;background:#fff;color:#0b2f45;font-size:15px}
-.tab.avatar{grid-column:span 2}.tab img{flex:1;min-height:0;max-width:100%;object-fit:contain;padding:3px}
+.tab img{flex:1;min-height:0;max-width:100%;object-fit:contain;padding:3px}
 .tab:hover,.item:hover{transform:translateY(-3px)}
 #menu .tab.on{background:linear-gradient(#ffc64a,#f2792b);box-shadow:0 5px 0 #a4470f}
 .new{position:absolute;bottom:5px;right:5px;width:25px;height:25px;border-radius:50%;background:#35d07f;color:#06281a;font:800 19px/24px system-ui}
@@ -89,12 +89,12 @@ aside{grid-area:side;width:248px;align-self:start;max-height:100%;overflow:auto;
 @media(max-width:900px) and (orientation:portrait){
 #menu{grid-template:"top" auto "stage" minmax(0,1fr) "side" auto "tabs" auto "items" auto "go" auto "hint" auto/minmax(0,1fr);gap:10px}
 aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:12px 16px}.mission{margin:0}#stats{gap:6px;grid-row:1/3}#menu #openFriends{margin:0;align-self:end;padding:9px 6px}.bar{height:8px;margin-top:2px}
-.tab.avatar{grid-column:auto}#tabs{grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:clamp(68px,10vh,108px);gap:8px}.tab b{font-size:clamp(11px,1.9vw,15px);padding:2px 0}
+#tabs{grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:clamp(68px,10vh,108px);gap:8px}.tab b{font-size:clamp(11px,1.9vw,15px);padding:2px 0}
 #go{width:auto;flex-direction:row;padding-bottom:8px}#go button{flex:1}}
 @media(max-width:600px){.round,.coins{height:40px}.round{width:40px}#menu header{gap:7px}#menu h1{font-size:23px}.coins{font-size:17px;padding-right:12px}.coin{width:26px;height:26px}.stat,.mission{font-size:13px}.mission>b{font-size:14px}aside{gap:12px;padding:9px 12px}#menu .item{flex-basis:104px}.item img{width:56px;height:56px}#menu #play{font-size:26px;padding:11px}#menu #buy{font-size:15px}#openMenu{right:16px;top:78px}}
 @media(max-height:560px) and (orientation:landscape){
 #menu{gap:7px;padding-top:8px;padding-bottom:6px}.round,.coins{height:36px}.round{width:36px}.coins{font-size:17px}.coin{width:24px;height:24px}#menu h1{font-size:25px}
-.tab.avatar{grid-column:auto}#tabs{grid-template-columns:repeat(4,64px);grid-auto-rows:64px;gap:8px}.tab b{font-size:11px;padding:1px 0}aside{width:190px;padding:8px 12px}.stat,.mission{font-size:12.5px}.mission{margin-top:6px}.mission>b{font-size:13px}#stats{gap:3px}.bar{height:6px;margin-top:1px}
+#tabs{grid-template-columns:repeat(4,64px);grid-auto-rows:64px;gap:8px}.tab b{font-size:11px;padding:1px 0}aside{width:190px;padding:8px 12px}.stat,.mission{font-size:12.5px}.mission{margin-top:6px}.mission>b{font-size:13px}#stats{gap:3px}.bar{height:6px;margin-top:1px}
 #menu .item{flex-basis:92px;padding:4px}.item img{width:38px;height:38px}.item b,.item small{font-size:11.5px;margin:0}#go{width:190px;gap:7px;padding-bottom:9px}#menu #play{font-size:23px;padding:7px}#menu #buy{font-size:13px;padding:6px}.hint{display:none}}
 @media(prefers-reduced-motion:reduce){#menu #play{animation:none}}
 #menu #player{display:flex;align-items:center;gap:9px;height:48px;padding:0 18px 0 7px;border-radius:24px;background:#fff;color:#0b2f45;font-weight:700;font-size:17px;box-shadow:0 4px 0 #9fc0cf;white-space:nowrap}
@@ -116,6 +116,7 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
 #joinForm{margin:20px 0 6px}#joinForm label{font-weight:600}#joinForm .row{display:flex;gap:10px;margin-top:8px}#codeBox{flex:1;min-width:0;padding:11px;border:3px solid #9fc0cf;border-radius:14px;font:800 23px/1.2 "Avenir Next",Avenir,system-ui,sans-serif;letter-spacing:.2em;text-align:center;text-transform:uppercase;color:#0b2f45;background:#fff;user-select:text;-webkit-user-select:text}
 #codeShown{font:800 46px/1.1 "Avenir Next",Avenir,system-ui,sans-serif;letter-spacing:.16em;margin-right:-.16em;user-select:text;-webkit-user-select:text}#friendsStatus{font-weight:600;color:#a4470f}#friendList{list-style:none;margin:14px 0;padding:0}#friendList li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #d5e2e7}
 @media(max-width:600px){#scores{left:16px;top:84px;font-size:12px}}@media(max-height:560px) and (orientation:landscape){#menu #openFriends{margin-top:6px;padding:5px;font-size:12.5px}}
+#who fieldset{display:flex;align-items:center;gap:12px;margin:14px 0 0;padding:0;border:0}#who legend{padding:0 0 6px;text-align:left;font-weight:600}#who fieldset label{flex:1;position:relative;padding:12px;border-radius:14px;background:rgba(255,255,255,.16);font-weight:700;font-size:18px;cursor:pointer}#who fieldset label:has(:checked){background:#fff;color:#0b2f45}#who fieldset label:has(:focus-visible){outline:4px solid #ffb43a}#who fieldset input{position:absolute;opacity:0}
 </style>
 </head>
 <body>
@@ -158,6 +159,7 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
       <label>Username<input id="nameBox" maxlength="16" placeholder="Type your name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" autofocus></label>
       <label class="short">Initials<input id="initialsBox" maxlength="3" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
     </div>
+    <fieldset><legend>Your surfer</legend><label><input type="radio" name="kind" value="boy">Boy</label><label><input type="radio" name="kind" value="girl">Girl</label></fieldset>
     <div class="row"><button type="submit" id="saveName">Let's surf!</button><button type="button" id="skipName">Skip for now</button></div>
     <p>Your initials go on your own boards. Only friends you play online with can see your name.</p>
     <div id="namePreview" aria-hidden="true"></div>
@@ -190,10 +192,10 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
 <div id="banner" role="status"><div><span id="bannerText"></span><span id="bannerCoins"></span></div><div id="bannerDetail"></div></div>
 <button id="openMenu" hidden>Menu</button>
 <div id="loading">Loading the ocean…</div>
-<script src="game.js?v=7"></script>
+<script src="game.js?v=8"></script>
 <script>
 addEventListener("error", () => { const l = document.getElementById("loading"); if (!l.hidden) l.textContent = "This game needs 3D graphics (WebGL). Try an up-to-date Safari or Chrome."; });
 </script>
-<script type="module" src="view.js?v=7"></script>
+<script type="module" src="view.js?v=8"></script>
 </body>
 </html>
