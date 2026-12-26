@@ -1,11 +1,11 @@
 // Playing together. One player starts a server and the others join it with a short code.
 // Players connect straight to the one who started it; PeerJS only introduces them. There is no chat, on purpose.
 import * as THREE from "./vendor/three.module.min.js";
-import { createSurfer } from "./surfer.js?v=6";
-import { surface, waveAt } from "./ocean.js?v=6";
+import { createSurfer } from "./surfer.js?v=7";
+import { surface, waveAt } from "./ocean.js?v=7";
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const MAX = 6, LETTERS = "BCDFGHJKMNPQRTVWXYZ", ROOM = "mankani-wave-rider-", GONE = 9000;
-const LANES = { menu: [-1.35, 1.75, -2.1, 2.3, -1.75], water: [-3, 3, -6, 6, -9], ride: [-3.4, 2.6, -5.8, 4.6, -8] };
+const LANES = { menu: [-1.35, 1.75, -2.1, 2.3, -1.75], water: [-3, 3, -6, 6, -9], ride: [2.8, -2.4, 5.2, 7.6, 10] };
 const newCode = () => [...crypto.getRandomValues(new Uint32Array(5))].map(n => LETTERS[n % LETTERS.length]).join("");
 const tidyCode = text => String(text).toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
 

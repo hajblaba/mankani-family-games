@@ -1,10 +1,11 @@
 // Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
 import * as THREE from "./vendor/three.module.min.js";
-import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=6";
-import { drawMenu } from "./menu.js?v=6";
-import { boardImage, setInitials } from "./boards.js?v=6";
-import { createFriends } from "./friends.js?v=6";
-import { createSurfer } from "./surfer.js?v=6";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=7";
+import { drawMenu } from "./menu.js?v=7";
+import { boardImage, setInitials } from "./boards.js?v=7";
+import { createFriends } from "./friends.js?v=7";
+import { createObstacles } from "./obstacles.js?v=7";
+import { createSurfer } from "./surfer.js?v=7";
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -190,7 +191,7 @@ function updateSky(dt) {
 
 function animate(dt) {
   const inMenu = game.mode === "menu";
-  deck.visible = inMenu; fill.intensity = inMenu ? 2.6 : 1.5;
+  obstacles(game, uniforms.uTime.value, uniforms.uRide.value); deck.visible = inMenu; fill.intensity = inMenu ? 2.6 : 1.5;
   if (inMenu) return animateMenu(dt);
   const g = game, riding = g.mode === "ride" || g.mode === "crash", tumbling = g.mode === "crash" || g.mode === "wash", W = uniforms.uWaves.value;
   uniforms.uTime.value += dt * (g.mode === "paddle" ? Math.max(0.35, g.slow ?? 1) : 1);
@@ -202,7 +203,7 @@ function animate(dt) {
     carry.mode = g.mode;
   }
   carry.ride = riding ? Math.min(1, carry.ride + dt / 1.1) : 0;
-  const r = carry.ride * carry.ride * (3 - 2 * carry.ride), speed = 9 + (g.size || 0) * 1.5;
+  const r = carry.ride * carry.ride * (3 - 2 * carry.ride), speed = rideSpeed(g);
   uniforms.uRide.value = r;
   uniforms.uScroll.value.set(carry.scroll += riding ? speed * r * dt : 0, riding ? carry.seaZ : carry.seaZ = -g.d);
   for (const w of W) w.set(0, 0, 0, 0);
@@ -266,9 +267,12 @@ function animate(dt) {
 
   // Camera: low behind you while paddling, then beside you in front of the wave.
   const H = riding ? SIZES[g.size].h : 0, tall = camera.aspect < 1 ? 1.35 : 1;
+  // When there are things to jump over, the camera looks ahead so you see them coming.
+  const scout = riding && hasObstacles(g);
   const wantCam = V(1.5, 1.7 + water.y * 0.75, 5.4 * tall).lerp(V(3.4, 1.25 + H * 0.28 + (g.y || 0) * 0.35, water.z + (4.5 + H * 0.62) * tall), r);
+  if (scout) wantCam.lerp(V(tall > 1 ? -7.2 : -6.2, 2.5 + H * 0.3 + (g.y || 0) * 0.35, water.z + (tall > 1 ? 3.1 : 3.9) + H * 0.35), r);
   if (waiting) wantCam.set(2.3, 1.5 + water.y * 0.8, 5.2 * tall + water.z);
-  const wantLook = V(0, 0.7 + water.y * 0.6, -7).lerp(V(-0.9, at.y * 0.8 + 0.75, water.z - 0.6), r);
+  const wantLook = V(0, 0.7 + water.y * 0.6, -7).lerp(scout ? V(tall > 1 ? 5 : 4.6, at.y * (g.air ? 0.8 : 0.6) + 0.5, water.z - 0.7) : V(-0.9, at.y * 0.8 + 0.75, water.z - 0.6), r);
   wantCam.y = Math.max(wantCam.y, surface(wantCam.x, wantCam.z).y + 0.9, surface(wantCam.x, wantCam.z - 1.5).y + 0.7);
   const follow = carry.cut ? 1 : damp(riding ? 5 : 6, dt);
   cam.lerp(wantCam, follow); look.lerp(wantLook, carry.cut ? 1 : damp(7, dt)); carry.cut = false;
@@ -282,6 +286,8 @@ function animate(dt) {
   $("under").style.transform = `rotate(${roll * 25}deg) scale(1.6)`;
   updateSky(dt);
 }
+
+const obstacles = createObstacles(scene, splash);
 
 // ---------- Words on screen ----------
 const touch = navigator.maxTouchPoints > 0;
@@ -311,6 +317,9 @@ function touchPrompt(g) {
     return [catchable(g) ? "Tap Catch now!" : "When the wave reaches the green, tap Catch"];
   }
   if (g.belly) return ["Enjoy the ride! Tap Turn for extra coins"];
+  const o = nextThing(g);
+  if (jumpNow(g)) return ["Tap Jump now!"];
+  if (o && !g.air) return [o.kind === "rock" ? "Rocks ahead! Get ready to jump" : "Planks ahead! Get ready to jump"];
   return [g.air ? "Tap Flip, or hold Glide" : "Tap Jump"];
 }
 const whiteWater = g => g.waves.some(w => isBroken(w) && !w.hit && w.x - g.d < 14);
@@ -357,6 +366,9 @@ function prompt() {
   }
   if (g.belly) { const n = BELLY_WAVES - g.rides; return [["left", "right"], `Turn. You stand up after ${n} more ${n > 1 ? "waves" : "wave"}`]; }
   if (g.air) return g.gliding ? [["left", "right"], "Flip while you glide"] : [["left", "right"], "Flip", ["up"], "Glide", ["down"], "Grab"];
+  const o = nextThing(g);
+  if (jumpNow(g) && !held.up) return [["up"], "Jump now!"];
+  if (o && !held.up) return [o.kind === "rock" ? "Rocks ahead! Get ready to jump" : "Planks ahead! Get ready to jump"];
   if (held.up && g.rideTime > 0.8) return [["up"], "Let go, then press again to jump"];
   return [["up"], "Jump"];
 }
@@ -380,7 +392,7 @@ function hud(dt) {
     $("wave").style.left = `${clamp((48 - (next.x - game.d)) / 48.5) * 100}%`;
     put("catchName", `${SIZES[next.size].name} wave, ${SIZES[next.size].coins} coins`);
   }
-  document.body.classList.toggle("now", !!catchable(game));
+  document.body.classList.toggle("now", !!catchable(game) || (game.mode === "ride" && jumpNow(game)));
   put("coins", String(game.coins)); const goal = levelInfo(game.level);
   put("level", `Level ${game.level}: ${goal.name}`);
   for (const [id, words, done, need] of [["goalWaves", "Ride waves to the end", game.wavesDone, goal.waves], ["goalTricks", "Land tricks", game.tricksDone, goal.tricks]]) {

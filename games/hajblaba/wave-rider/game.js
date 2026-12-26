@@ -184,14 +184,49 @@ function surfaceAgain(g) {
 function startRide(g, wave) {
   Object.assign(g, { mode: "ride", wantCatch: 0, slow: 1, size: wave.size, caught: wave.x - g.d, rideTime: 0, phase: 0, air: false, belly: !standing(g),
     y: 0, vy: 0, airTime: 0, glide: 1, gliding: false, glideTime: 0, flip: null, flips: [], grab: false,
-    grabTime: 0, wantJump: 0, wantFlip: 0, turn: 0, turnWait: 0 });
+    grabTime: 0, wantJump: 0, wantFlip: 0, turn: 0, turnWait: 0, things: [], nextThing: 0.5 });
   say(g, `${SIZES[wave.size].name} wave caught!`, SIZES[wave.size].coins, "wave", g.belly ? "Hold on and ride it to the end" : "Now jump and do tricks");
 }
 // 1 at the top of the wave, 0 at the bottom. The board carves up and down by itself.
 const carve = phase => 0.5 - 0.5 * Math.cos(phase);
 
+// ---------- Rocks and planks to jump over: planks from level 2, rocks from level 3 ----------
+const rideSpeed = g => 9 + (g.size || 0) * 1.5, AHEAD = 45;
+const hasObstacles = g => !g.belly && g.level >= 2;
+// The next one you still have to jump over, and whether this is the moment to jump.
+const nextThing = g => g.things.find(o => !o.done) || null;
+const jumpNow = g => { const o = nextThing(g); return !!o && !g.air && o.x < rideSpeed(g) * 1.15; };
+function stepThings(g, dt) {
+  const speed = rideSpeed(g);
+  if (hasObstacles(g) && g.rideTime >= g.nextThing && g.rideTime + AHEAD / speed < SIZES[g.size].time - 1) {
+    g.things.push({ id: g.things.length + g.rideTime, kind: g.level >= 3 && g.random() < 0.55 ? "rock" : "wood", x: AHEAD, done: false, hit: false });
+    g.nextThing = g.rideTime + (g.level >= 4 ? 3.2 : 4) + 2 * g.random();
+  }
+  for (const o of g.things) {
+    o.x -= speed * dt;
+    if (o.done || o.x > 0) continue;
+    o.done = true;
+    const rock = o.kind === "rock";
+    if (g.air && g.y > (rock ? 0.5 : 0.25)) say(g, rock ? "Jumped the rocks!" : "Jumped the planks!", rock ? 10 : 5, "trick");
+    else {
+      o.hit = true;
+      if (rock) {
+        Object.assign(g, { mode: "crash", air: false, gliding: false, grab: false, flip: null, y: 0, wash: 2.6, washTime: 2.6 });
+        say(g, "Hit the rocks!", 0, "bad", "Jump when you see the green message");
+        return;
+      }
+      const lost = Math.min(5, g.coins);
+      g.coins -= lost; g.turn = 1; g.turnDir = 1;
+      say(g, "Bumped the planks!", 0, "bad", lost ? `You dropped ${lost} coins` : "Jump over the next ones");
+    }
+  }
+  g.things = g.things.filter(o => o.x > -14);
+}
+
 function stepRide(g, input, fresh, dt) {
   g.rideTime += dt;
+  stepThings(g, dt);
+  if (g.mode !== "ride") return;
   g.phase += dt * (g.air ? 0.5 : 1.7);
   // A key pressed slightly early still counts.
   g.wantJump = fresh.up ? 0.25 : g.wantJump - dt;

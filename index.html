@@ -2,68 +2,110 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mankani Family Games</title>
 <style>
-:root{--bg:#fff8ec;--ink:#24304a;--soft:#5c6680;--card:#fff;--line:#e8dcc4;--a:#d6452b;--b:#17736b}
-@media(prefers-color-scheme:dark){:root{--bg:#172033;--ink:#f6efe0;--soft:#b3bccf;--card:#212c44;--line:#36435f;--a:#ff8a70;--b:#62cabd}}
+:root{--ink:#10294a;--surf:#0c7f8f;--snow:#2f62b5}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
-main{max-width:960px;margin:auto;padding:56px 20px}
-h1{font-size:clamp(2.2rem,7vw,4rem);line-height:1.05;margin:0 0 12px}
-header p{color:var(--soft);margin:0 0 40px}
-.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
-section{background:var(--card);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:16px;padding:24px;min-width:0}
-h2{margin:0 0 16px;font-size:1.3rem;overflow-wrap:anywhere}
-ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-a.game{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;border:2px solid var(--c);border-radius:12px;color:var(--ink);text-decoration:none;font-weight:700}
-a.game:hover,a.game:focus-visible{background:var(--c);color:var(--card)}
-.empty{color:var(--soft);margin:0}
+html{background:#0b4a63}
+body{margin:0;min-height:100vh;color:var(--ink);font:18px/1.5 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow-x:hidden}
+.scene{position:fixed;inset:0;z-index:-1;overflow:hidden;background:linear-gradient(#5aa9dd,#bfe3f3 48%,#ffe6bd 66%)}
+.scene svg{position:absolute;display:block}
+#hills{left:0;bottom:16vh;width:max(100%,1100px);height:74vh}
+#skier{width:clamp(74px,11vw,132px);left:0;top:0;offset-path:none}
+.wave{left:0;bottom:0;width:200%;height:34vh;animation:drift 16s linear infinite}
+.wave.b{height:27vh;animation-duration:11s;animation-direction:reverse}.wave.c{height:19vh;animation-duration:8s}
+@keyframes drift{to{transform:translateX(-50%)}}
+#surfer{width:clamp(104px,16vw,190px);right:9%;bottom:20vh;animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(16px) rotate(4deg)}}
+.flake{position:absolute;top:-12px;border-radius:50%;background:#fff;opacity:.9;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(50px,72vh)}}
+main{max-width:980px;margin:auto;padding:max(44px,6vh) 20px 60px}
+header{text-align:center;color:#fff;margin-bottom:34px}
+h1{margin:0;font:italic 800 clamp(2.5rem,8.4vw,5.2rem)/1 "Avenir Next Condensed",Futura,"Arial Narrow",system-ui,sans-serif;text-transform:uppercase;text-shadow:0 4px 0 #0c5f86,0 10px 26px rgba(8,40,70,.45)}
+header p{display:inline-block;margin:18px 0 0;padding:6px 20px;border-radius:20px;background:rgba(9,46,78,.72);font-weight:600}
+#games{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,340px));justify-content:center;gap:28px;list-style:none;margin:0;padding:0}
+a.game{display:block;padding:18px;border-radius:30px;background:#fff;color:var(--ink);text-align:center;text-decoration:none;box-shadow:0 8px 0 rgba(8,48,76,.45),0 22px 40px rgba(8,40,70,.28);transition:transform .15s}
+a.game:hover{transform:translateY(-6px)}a.game:active{transform:translateY(4px)}
+a.game:focus-visible{outline:5px solid #ffb43a;outline-offset:4px}
+.icon{display:block;width:100%;aspect-ratio:1;border-radius:22px;overflow:hidden}.icon svg,.icon img{display:block;width:100%;height:100%;object-fit:cover}
+.name{display:block;margin-top:14px;font-weight:800;font-size:1.7rem;line-height:1.2}
+.by{display:block;font-size:1rem;color:#4c617c;overflow-wrap:anywhere}
+.play{display:block;margin-top:13px;padding:10px;border-radius:16px;background:linear-gradient(#ffd65a,#ff9a2b);color:#3b1d00;font-weight:800;font-size:1.25rem;box-shadow:0 5px 0 #b35c00}
+#note{margin:0 auto;width:fit-content;padding:12px 24px;border-radius:18px;background:#fff;font-weight:600}#note:empty{display:none}
+@media(prefers-reduced-motion:reduce){.scene *,a.game{animation:none!important;transition:none}.flake{display:none}}
 </style>
 </head>
 <body>
+<div class="scene" aria-hidden="true">
+  <svg id="hills" viewBox="0 0 1200 600" preserveAspectRatio="xMinYMax slice">
+    <path d="M0 600V250L150 90l120 130 110-90 190 230 130-60 200 170 300 60v70z" fill="#8fb4dc"/>
+    <path d="M150 90l66 72-34 16-26-18-30 26-34-22-28 20zM380 130l64 78-30 12-28-16-30 18-22-52z" fill="#fff"/>
+    <path id="slope" d="M0 600V300c120-20 210 40 330 110s250 110 470 130v60z" fill="#f7fbff"/>
+    <path d="M0 360c130 0 230 60 340 120s210 90 380 100l20 20H0z" fill="#dbe9f7"/>
+    <g fill="#1f6a5c"><path id="t" d="M70 400l34-62 34 62h-20l26 44H64l26-44z"/><use href="#t" x="96" y="34"/><use href="#t" x="-62" y="36"/><use href="#t" x="190" y="96"/><use href="#t" x="330" y="142"/></g>
+    <g fill="#fff"><path id="s" d="M104 338l17 31-9-3-8 6-8-6-9 3z"/><use href="#s" x="96" y="34"/><use href="#s" x="-62" y="36"/><use href="#s" x="190" y="96"/><use href="#s" x="330" y="142"/></g>
+  </svg>
+  <div id="snow"></div>
+  <svg id="skier" viewBox="0 0 120 120"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 84l92 26q8 2 10-6" stroke="#e2572b" stroke-width="6"/><path d="M50 92l12-20-18-14" stroke="#1d2c50" stroke-width="13"/><path d="M44 58l22-24" stroke="#f5b21c" stroke-width="19"/><path d="M64 40l18 14 12-4" stroke="#f5b21c" stroke-width="9"/><path d="M94 50L66 94" stroke="#51607c" stroke-width="3.500"/></g><circle cx="74" cy="22" r="12" fill="#e2572b"/><path d="M74 20h13v8H75z" fill="#16233d"/></svg>
+  <svg class="wave" viewBox="0 0 2400 300" preserveAspectRatio="none"><path d="M0 80q150-90 300 0t300 0 300 0 300 0 300 0 300 0 300 0 300 0V300H0z" fill="#37b3b8"/></svg>
+  <svg id="surfer" viewBox="0 0 180 150"><path d="M8 122Q90 146 174 104 120 112 8 122z" fill="#f2792b"/><path d="M30 124Q90 134 146 114" stroke="#fff" stroke-width="4" fill="none"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M62 118l4-28 26-10M116 114l4-26-28-8" stroke="#12304a" stroke-width="13"/><path d="M92 80l8-32" stroke="#12304a" stroke-width="20"/><path d="M99 50L66 58 44 46M101 50l30 6 20-12" stroke="#12304a" stroke-width="9"/><path d="M44 46l-5-3M151 44l5-3" stroke="#b9805c" stroke-width="8"/></g><circle cx="105" cy="26" r="12" fill="#b9805c"/><path d="M93 26a12 12 0 0 1 23-6q-11 0-15 9z" fill="#2a1a12"/></svg>
+  <svg class="wave b" viewBox="0 0 2400 300" preserveAspectRatio="none"><path d="M0 90q100-80 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0V300H0z" fill="#1590a3"/><path d="M0 90q100-80 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0" fill="none" stroke="#e9fbfa" stroke-width="9"/></svg>
+  <svg class="wave c" viewBox="0 0 2400 300" preserveAspectRatio="none"><path d="M0 80q150-80 300 0t300 0 300 0 300 0 300 0 300 0 300 0 300 0V300H0z" fill="#0b6480"/></svg>
+</div>
 <main>
-<header><h1>Mankani Family Games</h1><p>Games we made ourselves. Pick one and play.</p></header>
-<div class="players" id="players"></div>
+<header><h1>Mankani Family Games</h1><p>Games we made ourselves. Pick one and play!</p></header>
+<ul id="games"></ul>
+<p id="note" role="status"></p>
 </main>
 <script>
-// Games appear automatically: any games/<person>/<game>/index.html on main is listed.
+// Games appear by themselves: any games/<person>/<game>/index.html on main is listed.
+// A game's picture is its own icon.svg, icon.png or icon.jpg if it has one, or else one of the drawings below.
 const REPO = "hajblaba/mankani-family-games";
-const PEOPLE = ["hajblaba", "jaishiv660-code"];
-const COLORS = ["var(--a)", "var(--b)"];
-const el = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
+const ART = {
+  "wave-rider": `<svg viewBox="0 0 200 200"><defs><linearGradient id="ws" x2="0" y2="1"><stop stop-color="#ffb24d"/><stop offset=".6" stop-color="#ffe3a6"/></linearGradient><linearGradient id="ww" x2="0" y2="1"><stop stop-color="#5fd6cd"/><stop offset="1" stop-color="#0b6480"/></linearGradient></defs><path fill="url(#ws)" d="M0 0h200v200H0z"/><circle cx="142" cy="56" r="25" fill="#fff6d8"/><path fill="url(#ww)" d="M0 200V96C22 40 78 22 112 48c-34-2-48 24-34 50 18 34 70 40 122 22v80z"/><path fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" d="M4 88C28 38 78 24 110 47M82 62c-12 20-6 42 14 56M58 66c-10 28 0 58 30 76"/><g transform="translate(66 74) scale(.72)"><path d="M8 122Q90 146 174 104 120 112 8 122z" fill="#f2792b"/><g fill="none" stroke="#12304a" stroke-linecap="round" stroke-linejoin="round"><path d="M62 118l4-28 26-10M116 114l4-26-28-8" stroke-width="13"/><path d="M92 80l8-32" stroke-width="20"/><path d="M99 50L66 58 44 46M101 50l30 6 20-12" stroke-width="9"/></g><circle cx="105" cy="26" r="13" fill="#b9805c"/><path d="M92 26a13 13 0 0 1 25-7q-12 1-16 10z" fill="#2a1a12"/></g><path fill="#0a4f6b" d="M0 200v-26q25-14 50 0t50 0 50 0 50 0v26z"/></svg>`,
+  "ski": `<svg viewBox="0 0 200 200"><defs><linearGradient id="ks" x2="0" y2="1"><stop stop-color="#2f62b5"/><stop offset="1" stop-color="#b8def5"/></linearGradient></defs><path fill="url(#ks)" d="M0 0h200v200H0z"/><path fill="#84abd8" d="M0 130L56 44l40 54 34-36 70 88v50H0z"/><path fill="#fff" d="M56 44l25 34-13 7-10-8-13 9-9-9zM130 62l21 26-10 5-9-7-12 7-6-13z"/><path fill="#f7fbff" d="M0 116c60 8 110 44 200 60v24H0z"/><path fill="none" stroke="#c4d9ee" stroke-width="5" stroke-linecap="round" d="M4 134c26 4 46 12 66 22"/><path fill="#1f6a5c" d="M160 164l15-34 15 34h-9l12 20h-36l12-20z"/><g transform="translate(40 48) scale(.98)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 84l92 26q8 2 10-6" stroke="#e2572b" stroke-width="7"/><path d="M50 92l12-20-18-14" stroke="#1d2c50" stroke-width="13"/><path d="M44 58l22-24" stroke="#f5b21c" stroke-width="19"/><path d="M64 40l18 14 12-4" stroke="#f5b21c" stroke-width="9"/><path d="M94 50L66 94" stroke="#51607c" stroke-width="3.500"/></g><circle cx="74" cy="22" r="13" fill="#e2572b"/><path d="M74 20h14v8H75z" fill="#16233d"/></g><g fill="#fff"><circle cx="30" cy="28" r="4"/><circle cx="96" cy="22" r="3"/><circle cx="164" cy="34" r="4"/><circle cx="178" cy="92" r="3"/></g></svg>`,
 };
-const pretty = s => s.replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase());
-function render(games, message) {
-  const box = document.getElementById("players");
-  box.replaceChildren(...PEOPLE.map((person, i) => {
-    const card = el("section");
-    card.style.setProperty("--c", COLORS[i % COLORS.length]);
-    card.append(el("h2", "", person));
-    const mine = games.filter(g => g.person === person);
-    if (!mine.length) { card.append(el("p", "empty", message)); return card; }
-    const list = el("ul");
-    for (const g of mine) {
-      const a = el("a", "game");
-      a.href = ["games", g.person, g.name].map(encodeURIComponent).join("/") + "/";
-      a.append(el("span", "", pretty(g.name)), el("span", "", "Play"));
-      const li = el("li"); li.append(a); list.append(li);
-    }
-    card.append(list);
-    return card;
+const OTHER = `<svg viewBox="0 0 200 200"><path fill="#f2792b" d="M0 0h200v200H0z"/><rect x="28" y="62" width="144" height="82" rx="41" fill="#fff"/><path d="M66 84v38M47 103h38" stroke="#10294a" stroke-width="12" stroke-linecap="round"/><circle cx="124" cy="114" r="9" fill="#0c7f8f"/><circle cx="146" cy="93" r="9" fill="#e2572b"/></svg>`;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const pretty = s => s.replace(/[-_]+/g, " ").replace(/(^| )./g, c => c.toUpperCase());
+function show(games, message) {
+  document.getElementById("note").textContent = games.length ? "" : message;
+  document.getElementById("games").replaceChildren(...games.map(g => {
+    const folder = ["games", g.person, g.name].map(encodeURIComponent).join("/") + "/", li = el("li"), a = el("a", "game"), icon = el("span", "icon");
+    a.href = folder; icon.setAttribute("aria-hidden", "true");
+    if (g.icon) { const img = el("img"); img.alt = ""; img.src = folder + g.icon; icon.append(img); } else icon.innerHTML = Object.hasOwn(ART, g.name) ? ART[g.name] : OTHER;
+    a.append(icon, el("span", "name", pretty(g.name)), el("span", "by", `Made by ${g.person}`), el("span", "play", "Play"));
+    li.append(a); return li;
   }));
 }
-render([], "Loading games…");
+show([], "Loading games…");
 fetch(`https://api.github.com/repos/${REPO}/git/trees/main?recursive=1`)
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(d => render(d.tree
-    .map(f => f.path.match(/^games\/([^/]+)\/([^/]+)\/index\.html$/))
-    .filter(Boolean).map(m => ({ person: m[1], name: m[2] })), "First game coming soon."))
-  .catch(() => render([], "Couldn't load the games. Try again in a little while."));
+  .then(d => {
+    const files = new Set(d.tree.map(f => f.path));
+    const games = [...files].map(p => p.match(/^games\/([^/]+)\/([^/]+)\/index\.html$/)).filter(Boolean)
+      .map(m => ({ person: m[1], name: m[2], icon: ["icon.svg", "icon.png", "icon.jpg"].find(i => files.has(`games/${m[1]}/${m[2]}/${i}`)) }));
+    try { localStorage.setItem("games-list", JSON.stringify(games)); } catch {}
+    show(games, "First game coming soon.");
+  })
+  .catch(() => { let old = []; try { old = JSON.parse(localStorage.getItem("games-list")) || []; } catch {} show(old, "Couldn't load the games. Try again in a little while."); });
+
+// Snow over the mountains, and a skier who glides down the slope again and again.
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+for (let i = 0; i < 38; i++) { const f = el("i", "flake"), s = 3 + Math.random() * 6; f.style.cssText = `left:${Math.random() * 52}%;width:${s}px;height:${s}px;animation-duration:${7 + Math.random() * 8}s;animation-delay:${-Math.random() * 15}s`; document.getElementById("snow").append(f); }
+const skier = document.getElementById("skier"), hills = document.getElementById("hills"), slope = document.getElementById("slope");
+const at = x => { // the height of the snow at this x
+  let lo = 0, hi = 860; const L = slope.pathCache ||= slope.getTotalLength(); lo = 300; hi = Math.min(L, 1200);
+  for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (slope.getPointAtLength(mid).x < x) lo = mid; else hi = mid; }
+  return slope.getPointAtLength(lo);
+};
+function place(x) {
+  const m = hills.getScreenCTM(), p = at(x).matrixTransform(m), q = at(x + 12).matrixTransform(m), w = skier.getBoundingClientRect().width && skier.clientWidth || 110;
+  const turn = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI - 15.8;
+  skier.style.transformOrigin = "48% 82%"; skier.style.transform = `translate(${p.x - w * 0.48}px,${p.y - w * 0.82}px) rotate(${turn}deg)`;
+}
+if (calm) place(260); else { const run = t => { place(-60 + (t / 1000 * 95) % 900); requestAnimationFrame(run); }; place(230); requestAnimationFrame(run); }
 </script>
 </body>
 </html>

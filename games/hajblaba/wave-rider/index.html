@@ -182,18 +182,18 @@ aside{width:auto;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;padding:1
 </dialog>
 <dialog id="how">
   <h2>How to play</h2>
-  <ul class="keysOnly"><li><kbd>↑</kbd> Hold to paddle out. Press again to catch a wave in the green</li><li><kbd>↓</kbd> Hold to duck under white water</li><li><kbd>↑</kbd> On a wave: press to jump, keep holding to glide</li><li><kbd>←</kbd><kbd>→</kbd> In the air: flip. <kbd>↓</kbd> Grab the board</li></ul>
-  <ul class="touchOnly"><li>Tap <b>Duck</b> to go under white water</li><li>Tap <b>Catch</b> when the wave is in the green</li><li>Tap <b>Jump</b>, then <b>Flip</b> in the air. Hold <b>Glide</b> to float</li></ul>
+  <ul class="keysOnly"><li><kbd>↑</kbd> Hold to paddle out. Press again to catch a wave in the green</li><li><kbd>↓</kbd> Hold to duck under white water</li><li>Jump over the rocks and planks on the wave</li><li><kbd>↑</kbd> On a wave: press to jump, keep holding to glide</li><li><kbd>←</kbd><kbd>→</kbd> In the air: flip. <kbd>↓</kbd> Grab the board</li></ul>
+  <ul class="touchOnly"><li>Tap <b>Duck</b> to go under white water</li><li>Jump over the rocks and planks on the wave</li><li>Tap <b>Catch</b> when the wave is in the green</li><li>Tap <b>Jump</b>, then <b>Flip</b> in the air. Hold <b>Glide</b> to float</li></ul>
   <p>You ride your first two waves lying down. After that you stand up.</p>
   <button id="gotit">Got it</button>
 </dialog>
 <div id="banner" role="status"><div><span id="bannerText"></span><span id="bannerCoins"></span></div><div id="bannerDetail"></div></div>
 <button id="openMenu" hidden>Menu</button>
 <div id="loading">Loading the ocean…</div>
-<script src="game.js?v=6"></script>
+<script src="game.js?v=7"></script>
 <script>
 addEventListener("error", () => { const l = document.getElementById("loading"); if (!l.hidden) l.textContent = "This game needs 3D graphics (WebGL). Try an up-to-date Safari or Chrome."; });
 </script>
-<script type="module" src="view.js?v=6"></script>
+<script type="module" src="view.js?v=7"></script>
 </body>
 </html>

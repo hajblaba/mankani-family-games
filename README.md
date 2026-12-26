@@ -19,3 +19,7 @@ Games made by our family. Everyone has their own folder.
 Please only change games in your own folder, unless you've asked first.
 
 This project is public, so don't put passwords, addresses or other private details in it.
+
+## Give your game a picture
+
+Put a square picture named `icon.png`, `icon.jpg` or `icon.svg` in your game's folder. The home page will show it.
