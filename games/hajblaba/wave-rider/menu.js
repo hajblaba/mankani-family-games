@@ -1,14 +1,14 @@
 // The menu: dress your surfer, choose a board, see your skills and goals. Inspired by the Ski game's menu.
 import * as THREE from "./vendor/three.module.min.js";
-import { boardImage, PERSONAL, paintedInitials } from "./boards.js?v=8";
-import { createSurfer, buildHat, buildShades } from "./surfer.js?v=8";
+import { boardImage, PERSONAL, paintedInitials } from "./boards.js?v=9";
+import { createSurfer, buildHat, buildShades } from "./surfer.js?v=9";
 const $ = id => document.getElementById(id);
 const NAMES = { body: "Surfer", board: "Boards", suit: "Wetsuit", hat: "Hats", shades: "Shades", hair: "Hair", pose: "Pose", avatar: "Avatar" };
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 // ---------- Little pictures of every item, drawn a few at a time so the game starts quickly ----------
 const pictures = {}, waiting = [];
-let studio = null;
+let studio = null, person = 0; // person: the surfer shown in the pictures
 for (const c of TABS) { pictures[c] = []; for (const i of itemOrder(c)) waiting.push([c, i]); }
 function takePicture([c, i]) {
   if (c === "board") return boardImage(i).toDataURL();
@@ -17,7 +17,7 @@ function takePicture([c, i]) {
     renderer.setSize(180, 180, false); renderer.toneMapping = THREE.ACESFilmicToneMapping; light.position.set(2, 3, 4); model.board().visible = false;
     scene.add(new THREE.HemisphereLight("#e8f1f8", "#5d7a84", 2.4), light, model.group); studio = { renderer, scene, camera, model };
   }
-  const { renderer, scene, camera, model } = studio, wear = { body: 0, suit: 0, hat: 0, shades: 0, hair: 0, avatar: 0 };
+  const { renderer, scene, camera, model } = studio, wear = { body: person, suit: 0, hat: 0, shades: 0, hair: 0, avatar: 0 };
   const alone = (c === "hat" && i ? buildHat(i) : c === "shades" && i ? buildShades(i) : null), at = (x, y, z, look) => { camera.position.set(x, y, z); camera.lookAt(0, look, c === "suit" || c === "pose" || c === "avatar" ? 0 : 0.05); };
   if (c in wear) wear[c] = i;
   model.group.visible = !alone; model.setWear(wear);
@@ -46,6 +46,11 @@ export function drawMenu(game, actions) {
   const open = game.mode === "menu";
   if ($("menu").hidden === open) { $("menu").hidden = !open; $("hud").hidden = open; }
   if (!open) { drawn = ""; return; }
+  if (person !== game.wear.body) { // new surfer: draw the clothes pictures again, the ones on the tabs first
+    person = game.wear.body;
+    const again = TABS.filter(c => c !== "board" && c !== "body"), worn = again.map(c => [c, wornOf(game, c)]), rest = again.flatMap(c => itemOrder(c).filter(i => i !== wornOf(game, c)).map(i => [c, i])), same = ([c, i]) => again.includes(c);
+    const others = waiting.filter(w => !same(w)); waiting.length = 0; waiting.push(...worn, ...others, ...rest);
+  }
   morePictures();
   if (painted !== paintedInitials()) {
     painted = paintedInitials();

@@ -1,11 +1,11 @@
 // Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
 import * as THREE from "./vendor/three.module.min.js";
-import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=8";
-import { drawMenu } from "./menu.js?v=8";
-import { boardImage, setInitials } from "./boards.js?v=8";
-import { createFriends } from "./friends.js?v=8";
-import { createObstacles } from "./obstacles.js?v=8";
-import { createSurfer } from "./surfer.js?v=8";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=9";
+import { drawMenu } from "./menu.js?v=9";
+import { boardImage, setInitials } from "./boards.js?v=9";
+import { createFriends } from "./friends.js?v=9";
+import { createObstacles } from "./obstacles.js?v=9";
+import { createSurfer } from "./surfer.js?v=9";
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -445,7 +445,7 @@ $("whoForm").addEventListener("submit", e => {
   e.preventDefault();
   if (!cleanName($("nameBox").value)) return $("nameBox").focus();
   const girl = $("whoForm").elements.kind.value === "girl";
-  if (girl !== !!game.wear.body) { game.wear.body = girl ? 1 : 0; if (game.tab === "body") game.pick = game.wear.body; }
+  if (girl !== !!game.wear.body) { game.wear.body = girl ? 2 : 0; if (game.tab === "body") game.pick = game.wear.body; }
   setName(game, $("nameBox").value, $("initialsBox").value); $("who").close();
 });
 $("skipName").addEventListener("click", () => $("who").close());

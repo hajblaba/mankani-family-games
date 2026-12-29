@@ -1,6 +1,6 @@
 // Rocks and wooden planks that float towards you while you ride.
 import * as THREE from "./vendor/three.module.min.js";
-import { surface, waveAt } from "./ocean.js?v=8";
+import { surface, waveAt } from "./ocean.js?v=9";
 const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function boulder(seed, r, stretch) {
   const g = new THREE.SphereGeometry(1, 40, 28), p = g.attributes.position, a = rng(seed), k = [a() * 9, a() * 9, a() * 9], colors = new Float32Array(p.count * 3), v = new THREE.Vector3();

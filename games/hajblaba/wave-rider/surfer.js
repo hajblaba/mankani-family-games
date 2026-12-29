@@ -1,15 +1,26 @@
 // Builds a smooth human figure and board, and bends the figure into surfing poses.
 import * as THREE from "./vendor/three.module.min.js";
-import { buildBoard, PERSONAL, paintedInitials } from "./boards.js?v=8";
+import { buildBoard, PERSONAL, paintedInitials } from "./boards.js?v=9";
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// A weak connection can drop a file, so try a few times before giving up.
+async function again(get) {
+  for (let i = 0; ; i++) try { return await get(); } catch (e) { if (i === 4) throw e; await new Promise(r => setTimeout(r, 300 * 2 ** i)); }
+}
 // The figure comes from the MakeHuman project's public domain (CC0) model, packed into surfer.bin.
-// Figure 0 is the boy, figure 1 the girl.
-const FIGURES = await Promise.all(["./surfer.bin", "./surfer-girl.bin"].map(async file => {
-  const buffer = await (await fetch(new URL(file, import.meta.url))).arrayBuffer(), headLength = new DataView(buffer).getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headLength))), J = {};
+// Figure 0 is the boy, figure 1 the girl. The girl also has MakeHuman's CC0 skin, eyes, lashes, brows and hair.
+const FIGURES = await Promise.all(["./surfer.bin", "./girl/girl.bin?v=9"].map(async file => {
+  const buffer = await again(async () => { const r = await fetch(new URL(file, import.meta.url)); if (!r.ok) throw new Error(file); return r.arrayBuffer(); }), headLength = new DataView(buffer).getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headLength))), J = {};
   for (const k in info.joints) J[k] = V(...info.joints[k]);
   return { buffer, headLength, info, J, UPPER_ARM: J.sL.distanceTo(J.eL), FOREARM: J.eL.distanceTo(J.wL), THIGH: J.hL.distanceTo(J.kL), SHIN: J.kL.distanceTo(J.aL), BACK: J.pel.distanceTo(J.neck) };
 }));
+const loader = new THREE.TextureLoader();
+const PICS = Object.fromEntries(await Promise.all(["skin1", "skin2", "skin3", "eyes1", "eyes2", "eyes3", "hair1", "hair2", "hair3", "lashes", "brows"].map(async name => {
+  const t = await again(() => loader.loadAsync(new URL(`./girl/${name}.jpg?v=9`, import.meta.url).href)).catch(() => new THREE.DataTexture(new Uint8Array([190, 150, 125, 255]), 1, 1));
+  if (/skin|eyes/.test(name)) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4; t.needsUpdate = true;
+  return [name, t];
+})));
 const BONES = [["pel", "mid"], ["mid", "neck"], ["neck", "head"], ["sL", "eL"], ["eL", "wL"], ["sR", "eR"], ["eR", "wR"],
   ["hL", "kL"], ["kL", "aL"], ["hR", "kR"], ["kR", "aR"], ["aL", "tL"], ["aR", "tR"]];
 // Skin, wetsuit, wetsuit stripe, hair, eyebrow, (spare), eye white, iris, pupil.
@@ -69,7 +80,7 @@ export function buildShades(kind) {
   return g;
 }
 
-const SKIN = ["#b07a58", "#c08a66", "#cf9a76", "#7d5038"];
+const SKIN = "#b07a58";
 // ---------- Girls' hair: 1 ponytail, 2 long and loose, 3 braids. Kept in place on the head, with the loose ends swaying. ----------
 function hairLook(color) { return new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide }); }
 // A lock of hair along a curve: thick in the middle, thin at the end, with fine grooves like strands.
@@ -82,35 +93,6 @@ function lock(points, radius, material, twist = 0, flat = 1) {
   for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = i * (B + 1) + j, b = a + B + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return new THREE.Mesh(g, material);
-}
-export function buildHair(kind, color, hat) {
-  const g = new THREE.Group(), m = hairLook(color), sway = g.userData.sway = [];
-  // Everything that sways hangs from a pivot where it is tied.
-  const hang = (x, y, z, ...parts) => { const p = new THREE.Group(); p.position.set(x, y, z); for (const o of parts) { o.position.x -= x; o.position.y -= y; o.position.z -= z; p.add(o); } sway.push(p); g.add(p); };
-  // Fuller hair over the crown, under any hat.
-  if (!hat) { const top = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5), m); top.scale.set(0.089, 0.083, 0.112); top.position.set(0, 1.727, 0.012); top.rotation.x = -0.42; g.add(top); }
-  const tie = (x, y, z, r, turn = 0) => { const t = part(new THREE.TorusGeometry(r, r * 0.36, 12, 28), "#f2647a", x, y, z); t.rotation.x = turn; return t; };
-  if (kind === 1) {
-    const high = hat ? 1.67 : 1.745;
-    hang(0, high, -0.085, lock([V(0, high, -0.07), V(0, high + 0.025, -0.125), V(0, high - 0.05, -0.18), V(0, high - 0.2, -0.185), V(0, high - 0.36, -0.15)], t => 0.012 + 0.036 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.82)) ** 0.8, m, 5), tie(0, high + 0.012, -0.098, 0.021, 0.25));
-  }
-  if (kind === 2) {
-    // A curtain of hair around the back and sides, open at the face.
-    const A = 60, B = 26, pos = [], idx = [];
-    for (let i = 0; i <= A; i++) { const u = i / A * 2 - 1, a = Math.PI + u * 1.78; for (let j = 0; j <= B; j++) {
-      const v = j / B, side = Math.abs(u), strand = 0.0035 * Math.sin(u * 95) * (0.3 + v) + 0.004 * Math.sin(u * 23 + v * 5), top = Math.min(1, v / 0.2), dome = hat ? 1 : Math.sqrt(1 - (1 - top) ** 2), w = (0.097 + 0.016 * v) * dome, d = (hat ? 0.122 : 0.128) * dome;
-      pos.push(Math.sin(a) * (w + strand * dome), (hat ? 1.735 : 1.822) - v * ((hat ? 0.373 : 0.46) - 0.07 * side * side) + 0.006 * Math.sin(u * 41) * v, 0.018 + Math.cos(a) * (d + strand * dome) - 0.012 * v * (1 - side));
-    } }
-    for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = i * (B + 1) + j, b = a + B + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    const c = new THREE.BufferGeometry(); c.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); c.setIndex(idx); c.computeVertexNormals(); hang(0, 1.76, 0, new THREE.Mesh(c, m));
-  }
-  if (kind === 3) for (const k of [1, -1]) {
-    const line = new THREE.CatmullRomCurve3([V(k * 0.07, 1.665, -0.035), V(k * 0.103, 1.61, -0.03), V(k * 0.118, 1.52, 0.035), V(k * 0.112, 1.42, 0.115), V(k * 0.105, 1.31, 0.135)]), parts = [];
-    for (let i = 0; i < 15; i++) { const t = i / 14, p = line.getPointAt(t), s = 0.0235 * (1 - 0.3 * t); for (const q of [1, -1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), m); b.position.copy(p).add(V(q * s * 0.42, 0, 0)); b.scale.set(s * 0.8, s * 1.15, s * 0.8); b.rotation.z = q * 0.6; parts.push(b); } }
-    const end = line.getPointAt(1), tuft = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.06, 14), m); tuft.position.set(end.x, end.y - 0.042, end.z); tuft.rotation.x = Math.PI;
-    hang(k * 0.07, 1.665, -0.035, ...parts, tuft, tie(end.x, end.y - 0.01, end.z, 0.0165, Math.PI / 2));
-  }
-  return g;
 }
 // Special avatars: the colour of the whole body, how shiny or glowing it is, and what is worn on the head and back.
 const crack = (x, y, z) => Math.abs(Math.sin(x * 24 + Math.sin(y * 19) * 1.6) + Math.sin(y * 21 + z * 17 + Math.sin(x * 15) * 1.4));
@@ -184,6 +166,128 @@ function buildGeometry({ buffer, headLength, info }) {
   return g;
 }
 
+// ---- The girl: real skin pictures, a wetsuit drawn per pixel, and hair made of strands.
+const rgb = c => { const k = new THREE.Color(c); return `vec3(${[k.r, k.g, k.b].map(v => v.toFixed(4)).join()})`; };
+// The same designs as SUITS above, drawn on the graphics chip so every edge is smooth. b is the arm band (0 to 1).
+const SUIT_CODE = `
+float edge(float a, float x) { float w = fwidth(x) + 1e-5; return smoothstep(a - w, a + w, x); }
+vec3 suitAt(vec3 p, float b, int kind) {
+  float ax = abs(p.x), x = p.x, y = p.y, z = p.z;
+  if (kind == 0) return mix(${rgb("#12181f")}, ${rgb("#2b7f8e")}, b);
+  if (kind == 1) return mix(mix(mix(${rgb("#0e2a55")}, ${rgb("#1b4f8c")}, clamp((y - .4) / 1.1, 0., 1.)), ${rgb("#2f8fd0")}, edge(.105, ax) * edge(1., y)), ${rgb("#e8f1f4")}, b);
+  if (kind == 2) return mix(mix(${rgb("#1b2233")}, ${rgb("#c92f2a")}, edge(.93, y)), ${rgb("#f4f1ea")}, max(b, edge(1.2, y) * (1. - edge(1.3, y))));
+  if (kind == 3) return mix(y > .95 ? mix(${rgb("#ef6a3a")}, ${rgb("#5a2a72")}, clamp((y - .95) / .55, 0., 1.)) : mix(${rgb("#f7b84e")}, ${rgb("#ef6a3a")}, clamp((y - .2) / .75, 0., 1.)), ${rgb("#ffe3a0")}, b);
+  if (kind == 4) return mix(mix(${rgb("#15171a")}, ${rgb("#f2efe8")}, edge(0., sin(y * 62. + sin(x * 26.) * 1.7 + z * 9.))), ${rgb("#d43b34")}, b);
+  if (kind == 5) { float n = sin(x * 31. + 2.) + sin(y * 27. + x * 13.) + sin(z * 34. + y * 17.); return mix(mix(mix(${rgb("#123a45")}, ${rgb("#1f6a68")}, edge(-.5, n)), ${rgb("#3fa08c")}, edge(.8, n)), ${rgb("#e9a23b")}, b); }
+  if (kind == 6) return mix(mix(${rgb("#14161b")}, ${rgb("#c6f135")}, max(edge(.19, ax) * edge(1., y), edge(.14, ax) * (1. - edge(.95, y)))), ${rgb("#ff3d9a")}, b);
+  return mix(mix(${rgb("#b9801f")}, ${rgb("#f6d878")}, .5 + .5 * sin(y * 9. + x * 5.)), ${rgb("#3b2407")}, b);
+}`;
+const reader = figure => { let at = 4 + figure.headLength; const start = at; return { start, go: to => { at = to; }, take: (Type, count) => { const a = new Type(figure.buffer.slice(at, at + count * Type.BYTES_PER_ELEMENT)); at += a.byteLength; return a; } }; };
+function smoothNormals(pos, index, group) {
+  const sums = [], a = V(), b = V(), c = V(), out = new Float32Array(pos.length);
+  for (let i = 0; i < index.length; i += 3) {
+    a.fromArray(pos, index[i] * 3); b.fromArray(pos, index[i + 1] * 3); c.fromArray(pos, index[i + 2] * 3); b.sub(a); c.sub(a); b.cross(c);
+    for (let k = 0; k < 3; k++) (sums[group[index[i + k]]] ||= V()).add(b);
+  }
+  sums.forEach(v => v.normalize());
+  for (let i = 0; i < group.length; i++) sums[group[i]]?.toArray(out, i * 3);
+  return out;
+}
+const geometryOf = (pos, normal, uv, index, bones, weights) => {
+  const g = new THREE.BufferGeometry(), set = (name, a, n, norm) => g.setAttribute(name, new THREE.BufferAttribute(a, n, norm));
+  set("position", pos, 3); set("normal", normal, 3); set("uv", uv, 2, true); set("skinIndex", bones, 4); set("skinWeight", weights, 4, weights instanceof Uint8Array); g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
+};
+function girlGeometry(figure) {
+  const { info } = figure, n = info.verts, { take } = reader(figure), scale = v => v / info.scale;
+  const index = take(Uint16Array, info.tris * 3), pos = Float32Array.from(take(Int16Array, n * 3), scale), group = take(Uint16Array, n), uv = take(Uint16Array, n * 2), edges = Float32Array.from(take(Int16Array, n * 2), scale), bones = take(Uint8Array, n * 4), weights = take(Uint8Array, n * 4);
+  const normal = smoothNormals(pos, index, group), region = new Uint8Array(n), rest = pos.slice();
+  for (let i = 0; i < n; i++) {
+    const [suit, band] = [edges[i * 2], edges[i * 2 + 1]], out = 0.003 * Math.max(0, Math.min(1, suit / 0.004));
+    region[i] = suit < 0 ? 0 : band < 0 ? 2 : 1;
+    for (let k = 0; k < 3; k++) pos[i * 3 + k] += normal[i * 3 + k] * out;
+  }
+  const g = geometryOf(pos, normal, uv, index, bones, weights);
+  g.setAttribute("rest", new THREE.BufferAttribute(rest, 3)); g.setAttribute("edges", new THREE.BufferAttribute(edges, 2)); g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  g.userData.region = region;
+  return g;
+}
+const partCache = {};
+function girlPart(figure, name) {
+  if (partCache[name]) return partCache[name];
+  const { at, verts: n, tris } = figure.info.parts[name], { start, go, take } = reader(figure); go(start + at);
+  const index = take(Uint16Array, tris * 3), pos = Float32Array.from(take(Int16Array, n * 3), v => v / figure.info.scale), group = take(Uint16Array, n), uv = take(Uint16Array, n * 2), bones = new Uint8Array(n * 4), weights = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { // hair below the neck follows the back, the rest follows the head
+    const y = pos[i * 3 + 1], head = name.startsWith("hair") ? THREE.MathUtils.smoothstep(y, 1.36, 1.56) : 1;
+    bones[i * 4] = 2; bones[i * 4 + 1] = 1; weights[i * 4] = head; weights[i * 4 + 1] = 1 - head;
+  }
+  return partCache[name] = geometryOf(pos, smoothNormals(pos, index, group), uv, index, bones, weights);
+}
+function girlSkin(shared) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: PICS.skin1, roughness: 0.55 });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, shared);
+    s.vertexShader = "attribute vec3 rest; attribute vec2 edges; varying vec3 vRest; varying vec2 vEdges;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vRest = rest; vEdges = edges;");
+    s.fragmentShader = "uniform float uGlow, uSpecial; uniform vec3 uHair; uniform int uSuit; varying vec3 vRest; varying vec2 vEdges;\n" + SUIT_CODE + "\n" + s.fragmentShader
+      .replace("#include <map_fragment>", `
+  float worn = edge(0., vEdges.x), hem = worn * (1. - edge(.004, vEdges.x));
+  vec3 skin = texture2D(map, vMapUv).rgb, cloth = suitAt(vRest, 1. - edge(0., vEdges.y), uSuit) * (1. - .45 * hem);
+  // Rosy lips and cheeks.
+  float ax = abs(vRest.x), lip = smoothstep(1.15, .75, length(vec2(ax / .029, (vRest.y - 1.603) / .0145))) * step(.12, vRest.z);
+  float blush = exp(-pow(length(vec2(ax - .043, (vRest.y - 1.637) * 1.2)) / .019, 2.)) * smoothstep(.07, .11, vRest.z);
+  skin *= mix(vec3(1.), vec3(.95, .60, .66), lip) * mix(vec3(1.), vec3(1.04, .78, .78), blush * .7) * vec3(.93, .88, .85);
+  // The scalp takes the hair's colour, so no gaps show under a hat.
+  skin = mix(skin, uHair * .5, smoothstep(0., .012, vRest.y - 1.70 - max(0., vRest.z - .02) * .75));
+  vec3 own = mix(skin, cloth, worn);`)
+      .replace("#include <color_fragment>", "diffuseColor.rgb = mix(own, vColor.rgb, uSpecial);")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(.52, .44, worn), roughness, uSpecial);")
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+  totalEmissiveRadiance += uSpecial * vColor.rgb * uGlow * smoothstep(0.25, 0.7, max(vColor.r, vColor.b) - min(vColor.r, vColor.b));
+  // Skin lets a little warm light through, most at its edges.
+  totalEmissiveRadiance += (1. - uSpecial) * (1. - worn) * skin * vec3(.10, .035, .02) * (1. + 2. * pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.));`);
+  };
+  return m;
+}
+function strands(map, shared, lash) {
+  // The picture holds brightness in its top half and the see-through part in its bottom half.
+  const m = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.5, alphaTest: lash ? 0.04 : 0.35, transparent: lash, depthWrite: !lash, alphaToCoverage: !lash });
+  // Soft hair edges must not make holes in the picture itself.
+  if (!lash) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, shared);
+    if (!lash) s.vertexShader = "uniform float uTime, uHat, uTie; varying float vTie;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+  float low = max(0., 1.55 - position.y); transformed.x += low * .07 * sin(uTime * 2.7 + position.y * 5.); transformed.z += low * .04 * sin(uTime * 2.1);
+  float cap = uHat * smoothstep(1.69, 1.73, position.y); transformed.xz = mix(transformed.xz, vec2(0., .015) + (transformed.xz - vec2(0., .015)) * .94, cap); transformed.y -= cap * .012;
+  vTie = uTie * smoothstep(1.222, 1.227, position.y) * smoothstep(1.25, 1.245, position.y); transformed += normal * .005 * vTie;`);
+    s.fragmentShader = (lash ? "" : "varying float vTie;\n") + s.fragmentShader.replace("#include <map_fragment>", `
+  float shine = texture2D(map, vec2(vMapUv.x, .5 + vMapUv.y * .5)).r / .43;
+  diffuseColor.rgb *= pow(shine, 1.25); diffuseColor.a *= texture2D(map, vec2(vMapUv.x, vMapUv.y * .5)).r;${lash ? "" : `
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${rgb("#f2558a")}, step(.5, vTie));`}`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness + .18 * (1. - shine), .3, .8);");
+  };
+  m.customProgramCacheKey = () => lash ? "lash" : "hair";
+  return m;
+}
+function girlEyes(map) {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.12 });
+  // The clear front of the eye is a see-through patch in the picture's corner.
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "if (vMapUv.x > .84 && vMapUv.y < .16) discard;\n#include <map_fragment>"); };
+  m.customProgramCacheKey = () => "eyes";
+  return m;
+}
+
+// A hibiscus for long hair and a soft tie for the ponytail.
+function hairPiece(body, hat) {
+  const g = new THREE.Group();
+  if (body === 1) { const t = part(new THREE.TorusGeometry(0.018, 0.009, 14, 32), "#f2558a", 0, 1.645, -0.112, { roughness: 0.8 }); t.rotation.x = 1.25; g.add(t); }
+  if (body === 2 && !hat) {
+    const f = new THREE.Group(); f.position.set(0.108, 1.715, 0.082); f.lookAt(0.3, 1.75, 0.3);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, p = part(new THREE.SphereGeometry(1, 20, 14), "#f45b90", Math.cos(a) * 0.016, Math.sin(a) * 0.016, 0.002); p.scale.set(0.0165, 0.0125, 0.004); p.rotation.set(0, -0.35, 0); p.rotation.z = a; g.add(p); f.add(p); }
+    f.add(part(new THREE.SphereGeometry(0.0055, 14, 10), "#ffd34d", 0, 0, 0.007)); g.add(f);
+  }
+  return g;
+}
+
 // Poses: board points along +x, top is +y. Hands and feet have fixed targets; knees and elbows follow.
 const pose = (pel, neck, face, look, handL, handR, footL, footR) => ({ pel, neck, face, look, handL, handR, footL, footR });
 const POSES = {
@@ -237,13 +341,29 @@ export function createSurfer() {
   }
   setBoard(0); spin.add(mesh); group.add(spin);
   const now = POSES.prone();
-  let swing = null; // long hair sways a little
+  const shared = { uGlow: glow, uSpecial: { value: 0 }, uSuit: { value: 0 }, uTime: { value: 0 }, uHat: { value: 0 }, uTie: { value: 0 }, uHair: { value: new THREE.Color() } }, boySkin = mesh.material;
+  let parts = null, girlBody = null; // the girl's eyes, lashes, brows and hair
   const restOf = J => BONES.map(([a, b]) => J[b].clone().sub(J[a]).normalize());
   let restDir = restOf(J);
   function setFigure(n) {
     if (n === figure) return;
     figure = n; ({ J, UPPER_ARM, FOREARM, THIGH, SHIN, BACK } = FIGURES[n]); restDir = restOf(J);
-    mesh.geometry.dispose(); mesh.geometry = buildGeometry(FIGURES[n]); mesh.skeleton.dispose(); mesh.bind(new THREE.Skeleton(bones, inverseOf(J)), new THREE.Matrix4());
+    mesh.geometry.dispose(); mesh.geometry = n ? girlGeometry(FIGURES[1]) : buildGeometry(FIGURES[0]); mesh.material = n ? girlBody ||= girlSkin(shared) : boySkin; mesh.skeleton.dispose(); mesh.bind(new THREE.Skeleton(bones, inverseOf(J)), new THREE.Matrix4());
+  }
+
+  function dressGirl(body, hair, special, hat) {
+    if (!parts) {
+      parts = {};
+      for (const [name, material] of [["eyes", girlEyes(PICS.eyes1)], ["brows", strands(PICS.brows, shared, true)], ["lashes", strands(PICS.lashes, shared, true)], ["hair", strands(PICS.hair1, shared, false)]]) {
+        parts[name] = new THREE.SkinnedMesh(girlPart(FIGURES[1], name === "hair" ? "hair1" : name), material); parts[name].frustumCulled = false; mesh.add(parts[name]);
+      }
+    }
+    for (const name in parts) { parts[name].visible = !!body && !special?.covers; if (body) parts[name].bind(mesh.skeleton, new THREE.Matrix4()); }
+    if (!body) return;
+    mesh.material.map = PICS["skin" + body]; parts.eyes.material.map = PICS["eyes" + body];
+    parts.hair.geometry = girlPart(FIGURES[1], "hair" + body); parts.hair.material.map = PICS["hair" + body];
+    parts.hair.material.color.set(hair).lerp(new THREE.Color("#5a3a2a"), hair === "#08080a" ? 0.22 : hair === "#20150f" ? 0.18 : 0); shared.uHair.value.copy(parts.hair.material.color); parts.lashes.material.color.set("#0b0706"); parts.brows.material.color.set(hair).lerp(new THREE.Color("#1a0f0a"), 0.55);
+    shared.uHat.value = hat ? 1 : 0; shared.uTie.value = body === 3 ? 1 : 0;
   }
 
   function place(i, a, b, face) {
@@ -265,7 +385,7 @@ export function createSurfer() {
       const b = Math.sin(t * 6); goal.pel.x += b * 0.07; goal.pel.y -= Math.abs(b) * 0.05; goal.neck.x -= b * 0.03; goal.face.x += b * 0.25;
       goal.handL.y += 0.28 * b; goal.handR.y -= 0.28 * b; goal.handL.x += 0.06 * b; goal.handR.x += 0.06 * b;
     }
-    if (swing) for (const m of swing.userData.sway) m.rotation.set(0.05 * Math.sin(t * 2.1), 0, 0.07 * Math.sin(t * 2.7 + 1));
+    shared.uTime.value = t;
     for (const key in now) now[key].lerp(goal[key], k);
     const up = now.neck.clone().sub(now.pel).setLength(BACK), neck = now.pel.clone().add(up), q = basis(up, now.face), front = V(0, 0, 1).applyQuaternion(q);
     const from = (joint, base, at) => J[joint].clone().sub(J[base]).applyQuaternion(q).add(at);
@@ -294,14 +414,16 @@ export function createSurfer() {
     const special = AVATARS[w.avatar || 0];
     const { region } = mesh.geometry.userData, p = mesh.geometry.attributes.position, c = mesh.geometry.attributes.color, hair = hex(HAIR[w.hair]);
     for (let i = 0; i < region.length; i++) {
-      const r = region[i], v = special ? (r === 6 ? COLORS[6] : special.color(p.getX(i), p.getY(i), p.getZ(i), r)) : r === 0 ? hex(SKIN[body]) : r !== 1 && r !== 2 && r !== 3 ? COLORS[r] : r === 3 ? hair : r === 1 || r === 2 ? SUITS[w.suit](p.getX(i), p.getY(i), p.getZ(i), r === 2) : null;
+      const r = region[i], v = special ? (r === 6 ? COLORS[6] : special.color(p.getX(i), p.getY(i), p.getZ(i), r)) : r === 0 ? hex(SKIN) : r !== 1 && r !== 2 && r !== 3 ? COLORS[r] : r === 3 ? hair : r === 1 || r === 2 ? SUITS[w.suit](p.getX(i), p.getY(i), p.getZ(i), r === 2) : null;
       if (v) c.setXYZ(i, v.r, v.g, v.b);
     }
     c.needsUpdate = true;
+    if (body) { shared.uSpecial.value = special ? 1 : 0; shared.uSuit.value = w.suit; }
+    dressGirl(body, w.avatar === 4 ? "#ff8a1e" : w.avatar === 5 ? "#fff3c4" : HAIR[w.hair], special, w.hat);
     mesh.material.metalness = special ? special.metal : 0; mesh.material.roughness = special ? special.rough : 0.42; glow.value = special ? special.glow : 0;
     for (const old of [extras, back]) if (old) { old.removeFromParent(); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
     back = avatarBack(w.avatar); back.position.copy(J.mid).negate(); bones[1].add(back);
-    extras = new THREE.Group(); extras.position.copy(J.neck).negate(); if (special) extras.add(avatarHead(w.avatar)); swing = null; if (!special?.covers) { extras.add(buildHat(w.hat), buildShades(w.shades)); if (body) extras.add(swing = buildHair(body, w.avatar === 4 ? "#ff8a1e" : w.avatar === 5 ? "#fff3c4" : HAIR[w.hair], !!w.hat)); } bones[2].add(extras);
+    extras = new THREE.Group(); extras.position.copy(J.neck).negate(); if (special) extras.add(avatarHead(w.avatar)); if (!special?.covers) { const hat = buildHat(w.hat); if (body) { hat.position.y -= 1.72 * 0.05 + 0.006; hat.scale.multiplyScalar(1.05); extras.add(hairPiece(body, w.hat)); } extras.add(hat, buildShades(w.shades)); } bones[2].add(extras);
   }
   return { group, spin, mesh, update, setBoard, setWear, board: () => board };
 }

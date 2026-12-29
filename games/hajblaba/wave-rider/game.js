@@ -39,7 +39,7 @@ function setName(g, name, letters) {
 }
 const item = (name, price, style) => ({ name, price, style });
 const GEAR = {
-  body: [item("Boy", 0, 0), item("Ponytail girl", 0, 0), item("Long hair girl", 0, 0), item("Braids girl", 0, 0)],
+  body: [item("Boy", 0, 0), item("Ponytail girl", 0, 0), item("Long hair girl", 0, 0), item("Braid girl", 0, 0)],
   board: BOARDS,
   suit: [item("Classic black", 0, 0), item("Deep blue", 100, 2), item("Lifeguard", 200, 3), item("Sunset fade", 350, 4), item("Zebra", 550, 5), item("Reef camo", 700, 5), item("Neon", 1000, 7), item("Gold rush", 2000, 9)],
   hat: [item("No hat", 0, 0), item("Surf cap", 80, 1), item("Bucket hat", 180, 2), item("Straw hat", 300, 3), item("Shark fin", 600, 5), item("Crown", 1800, 8)],
