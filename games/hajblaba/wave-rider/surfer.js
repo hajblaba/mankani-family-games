@@ -1,6 +1,6 @@
 // Builds a smooth human figure and board, and bends the figure into surfing poses.
 import * as THREE from "./vendor/three.module.min.js";
-import { buildBoard, PERSONAL, paintedInitials } from "./boards.js?v=9";
+import { buildBoard, PERSONAL, paintedInitials } from "./boards.js?v=10";
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // A weak connection can drop a file, so try a few times before giving up.
@@ -9,14 +9,14 @@ async function again(get) {
 }
 // The figure comes from the MakeHuman project's public domain (CC0) model, packed into surfer.bin.
 // Figure 0 is the boy, figure 1 the girl. The girl also has MakeHuman's CC0 skin, eyes, lashes, brows and hair.
-const FIGURES = await Promise.all(["./surfer.bin", "./girl/girl.bin?v=9"].map(async file => {
+const FIGURES = await Promise.all(["./surfer.bin", "./girl/girl.bin?v=10"].map(async file => {
   const buffer = await again(async () => { const r = await fetch(new URL(file, import.meta.url)); if (!r.ok) throw new Error(file); return r.arrayBuffer(); }), headLength = new DataView(buffer).getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headLength))), J = {};
   for (const k in info.joints) J[k] = V(...info.joints[k]);
   return { buffer, headLength, info, J, UPPER_ARM: J.sL.distanceTo(J.eL), FOREARM: J.eL.distanceTo(J.wL), THIGH: J.hL.distanceTo(J.kL), SHIN: J.kL.distanceTo(J.aL), BACK: J.pel.distanceTo(J.neck) };
 }));
 const loader = new THREE.TextureLoader();
 const PICS = Object.fromEntries(await Promise.all(["skin1", "skin2", "skin3", "eyes1", "eyes2", "eyes3", "hair1", "hair2", "hair3", "lashes", "brows"].map(async name => {
-  const t = await again(() => loader.loadAsync(new URL(`./girl/${name}.jpg?v=9`, import.meta.url).href)).catch(() => new THREE.DataTexture(new Uint8Array([190, 150, 125, 255]), 1, 1));
+  const t = await again(() => loader.loadAsync(new URL(`./girl/${name}.jpg?v=10`, import.meta.url).href)).catch(() => new THREE.DataTexture(new Uint8Array([190, 150, 125, 255]), 1, 1));
   if (/skin|eyes/.test(name)) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4; t.needsUpdate = true;
   return [name, t];
@@ -26,19 +26,8 @@ const BONES = [["pel", "mid"], ["mid", "neck"], ["neck", "head"], ["sL", "eL"], 
 // Skin, wetsuit, wetsuit stripe, hair, eyebrow, (spare), eye white, iris, pupil.
 const COLORS = ["#b07a58", "#12181f", "#2b7f8e", "#20150f", "#6b452e", "#000000", "#e4dfd8", "#4b3423", "#080606"].map(c => new THREE.Color(c));
 
-// Wetsuit designs: the colour at each point of the suit (x across, y up, z forwards, in metres). "stripe" is the arm band.
 const mixColor = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, t)));
 const tint = {}; const hex = c => tint[c] ||= new THREE.Color(c);
-export const SUITS = [
-  (x, y, z, stripe) => hex(stripe ? "#2b7f8e" : "#12181f"),
-  (x, y, z, stripe) => stripe ? hex("#e8f1f4") : Math.abs(x) > 0.105 && y > 1 && Math.abs(x) < 0.2 ? hex("#2f8fd0") : mixColor("#0e2a55", "#1b4f8c", (y - 0.4) / 1.1),
-  (x, y, z, stripe) => hex(stripe || (y > 1.2 && y < 1.3) ? "#f4f1ea" : y < 0.93 ? "#1b2233" : "#c92f2a"),
-  (x, y, z, stripe) => stripe ? hex("#ffe3a0") : y > 0.95 ? mixColor("#ef6a3a", "#5a2a72", (y - 0.95) / 0.55) : mixColor("#f7b84e", "#ef6a3a", (y - 0.2) / 0.75),
-  (x, y, z, stripe) => hex(stripe ? "#d43b34" : Math.sin(y * 62 + Math.sin(x * 26) * 1.7 + z * 9) > 0 ? "#f2efe8" : "#15171a"),
-  (x, y, z, stripe) => { const n = Math.sin(x * 31 + 2) + Math.sin(y * 27 + x * 13) + Math.sin(z * 34 + y * 17); return hex(stripe ? "#e9a23b" : n > 0.8 ? "#3fa08c" : n > -0.5 ? "#1f6a68" : "#123a45"); },
-  (x, y, z, stripe) => hex(stripe ? "#ff3d9a" : Math.abs(x) > 0.19 && y > 1 ? "#c6f135" : y < 0.95 && Math.abs(x) > 0.14 ? "#c6f135" : "#14161b"),
-  (x, y, z, stripe) => stripe ? hex("#3b2407") : mixColor("#b9801f", "#f6d878", 0.5 + 0.5 * Math.sin(y * 9 + x * 5)),
-];
 const HAIR = ["#20150f", "#c79a55", "#08080a", "#8a3a18", "#1d6fb8", "#e23c8c"];
 const LENSES = [null, "#0b0d10", "#c92a1c", "#5cc3ea", "#43d15a", "#e0a63a"];
 function part(geometry, color, x, y, z, extra = {}) {
@@ -160,6 +149,7 @@ function buildGeometry({ buffer, headLength, info }) {
   }
   const g = new THREE.BufferGeometry();
   g.userData.region = region;
+  g.setAttribute("rest", new THREE.BufferAttribute(pos, 3)); g.setAttribute("edges", new THREE.BufferAttribute(Float32Array.from({ length: n * 2 }, (_, i) => { const r = region[i >> 1]; return i % 2 ? (r === 2 ? -1 : 1) : r === 1 || r === 2 ? 1 : -1; }), 2));
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(normal, 3)); g.setAttribute("color", new THREE.BufferAttribute(color, 3));
   g.setAttribute("skinIndex", new THREE.BufferAttribute(bones, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(weights, 4, true));
   g.setIndex(new THREE.BufferAttribute(index, 1));
@@ -168,9 +158,10 @@ function buildGeometry({ buffer, headLength, info }) {
 
 // ---- The girl: real skin pictures, a wetsuit drawn per pixel, and hair made of strands.
 const rgb = c => { const k = new THREE.Color(c); return `vec3(${[k.r, k.g, k.b].map(v => v.toFixed(4)).join()})`; };
-// The same designs as SUITS above, drawn on the graphics chip so every edge is smooth. b is the arm band (0 to 1).
+// Wetsuit designs, in the order of GEAR.suit in game.js: the colour at each point of the suit (x across, y up, z forwards, in metres). b is the arm band (0 to 1).
 const SUIT_CODE = `
 float edge(float a, float x) { float w = fwidth(x) + 1e-5; return smoothstep(a - w, a + w, x); }
+float dots(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 suitAt(vec3 p, float b, int kind) {
   float ax = abs(p.x), x = p.x, y = p.y, z = p.z;
   if (kind == 0) return mix(${rgb("#12181f")}, ${rgb("#2b7f8e")}, b);
@@ -180,6 +171,27 @@ vec3 suitAt(vec3 p, float b, int kind) {
   if (kind == 4) return mix(mix(${rgb("#15171a")}, ${rgb("#f2efe8")}, edge(0., sin(y * 62. + sin(x * 26.) * 1.7 + z * 9.))), ${rgb("#d43b34")}, b);
   if (kind == 5) { float n = sin(x * 31. + 2.) + sin(y * 27. + x * 13.) + sin(z * 34. + y * 17.); return mix(mix(mix(${rgb("#123a45")}, ${rgb("#1f6a68")}, edge(-.5, n)), ${rgb("#3fa08c")}, edge(.8, n)), ${rgb("#e9a23b")}, b); }
   if (kind == 6) return mix(mix(${rgb("#14161b")}, ${rgb("#c6f135")}, max(edge(.19, ax) * edge(1., y), edge(.14, ax) * (1. - edge(.95, y)))), ${rgb("#ff3d9a")}, b);
+  if (kind == 8) return mix(mix(mix(${rgb("#ff8fb0")}, ${rgb("#f0467e")}, clamp((y - .3) / 1.1, 0., 1.)), ${rgb("#fff1ea")}, edge(0., .032 - abs(y - 1.2 - ax * .55)) * edge(1.02, y)), ${rgb("#ff9a4a")}, b);
+  if (kind == 9) { float up = edge(1.03, y), s = max((1. - edge(.05, ax)) * up, edge(1.015, y) * (1. - edge(1.045, y))); return mix(mix(mix(${rgb("#12499c")}, ${rgb("#ffffff")}, s), ${rgb("#e23a34")}, (1. - edge(.028, ax)) * edge(1.045, y)), ${rgb("#ffffff")}, b); }
+  if (kind == 10) { float w = y + .022 * sin(x * 42. + z * 24.), n = floor(w * 9.), f = fract(w * 9.), k = fwidth(w * 9.) + 1e-4; vec3 c = mix(${rgb("#0b3f78")}, ${rgb("#38b6d8")}, .5 + .5 * sin(n * 2.4)); return mix(mix(c, ${rgb("#eefbff")}, smoothstep(.82 - k, .82 + k, f) * (1. - smoothstep(1. - k, 1., f) * .5)), ${rgb("#ffd24a")}, b); }
+  if (kind == 11) {
+    vec2 q = vec2(x + z * .6, y) * 9.; q.x += .5 * mod(floor(q.y), 2.); vec2 id = floor(q), f = fract(q) - .5; float a = atan(f.y, f.x) + dots(id) * 6., d = length(f), petal = 1. - edge(.27 + .13 * cos(a * 5.), d);
+    vec3 c = mix(${rgb("#0d5f66")}, ${rgb("#17907f")}, edge(.2, sin(q.x * 3. + q.y * 5.) * sin(q.y * 2.3 - q.x * 4.))); c = mix(c, dots(id + 3.) > .5 ? ${rgb("#ff5f86")} : ${rgb("#ffb03a")}, petal); return mix(mix(c, ${rgb("#fff3b0")}, 1. - edge(.085, d)), ${rgb("#ff5f86")}, b);
+  }
+  if (kind == 12) {
+    vec2 q = vec2(x + z * .7, y) * 24., id = floor(q); float near = 9.; vec2 at = vec2(0.);
+    for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { vec2 c = id + vec2(i, j), o = c + .5 + .3 * (vec2(dots(c), dots(c + 7.)) - .5) * 2.; float d = length(q - o); if (d < near) { near = d; at = q - o; } }
+    float ring = near + .07 * sin(atan(at.y, at.x) * 3. + id.x); return mix(mix(mix(${rgb("#b06a28")}, ${rgb("#e0a458")}, edge(.24, ring)), ${rgb("#2a1a10")}, edge(.24, ring) * (1. - edge(.4, ring))), ${rgb("#2a1a10")}, b);
+  }
+  if (kind == 13) { float h = fract(y * 1.5 + ax * .9); return mix(clamp(abs(fract(h + vec3(0., .667, .333)) * 6. - 3.) - 1., 0., 1.) * vec3(.85, .62, .85) + .03, vec3(.95), b); }
+  if (kind == 14) {
+    float n = .5 + .5 * sin(x * 13. + 3. * sin(y * 7.) + z * 9.), m = .5 + .5 * sin(y * 11. + 2. * sin(x * 15.)); vec3 c = mix(${rgb("#0a0a26")}, ${rgb("#6a2fb0")}, n * m) + ${rgb("#d63f9c")} * pow(n * (1. - m), 2.) * .8;
+    vec2 q = vec2(x + z * .8, y) * 52., id = floor(q); float s = dots(id); c += step(.82, s) * (1. - smoothstep(.04, .05 + .3 * fract(s * 91.), length(fract(q) - .5))); return mix(c, ${rgb("#7fe9ff")}, b);
+  }
+  if (kind == 15) {
+    vec2 q = vec2(x + z * .7, y) * vec2(26., 34.); q.x += .5 * mod(floor(q.y), 2.); vec2 f = fract(q) - vec2(.5, 1.); float d = length(f * vec2(1.15, .95)), belly = (1. - edge(.075, ax)) * step(.0, z) * step(.9, y);
+    vec3 c = mix(${rgb("#0f5b3c")}, ${rgb("#3fc07a")}, clamp(d * 1.05, 0., 1.)) * (1. - .75 * edge(.78, d)); return mix(mix(c, mix(${rgb("#e9a531")}, ${rgb("#a8641a")}, edge(.8, fract(y * 24.))), belly), ${rgb("#e9a531")}, b);
+  }
   return mix(mix(${rgb("#b9801f")}, ${rgb("#f6d878")}, .5 + .5 * sin(y * 9. + x * 5.)), ${rgb("#3b2407")}, b);
 }`;
 const reader = figure => { let at = 4 + figure.headLength; const start = at; return { start, go: to => { at = to; }, take: (Type, count) => { const a = new Type(figure.buffer.slice(at, at + count * Type.BYTES_PER_ELEMENT)); at += a.byteLength; return a; } }; };
@@ -325,8 +337,15 @@ export function createSurfer() {
   let { J, UPPER_ARM, FOREARM, THIGH, SHIN, BACK } = FIGURES[0], figure = 0;
   const inverseOf = J => BONES.map(([a]) => new THREE.Matrix4().makeTranslation(-J[a].x, -J[a].y, -J[a].z));
   const mesh = new THREE.SkinnedMesh(buildGeometry(FIGURES[0]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 })), glow = { value: 0 };
+  const shared = { uGlow: glow, uSpecial: { value: 0 }, uSuit: { value: 0 }, uTime: { value: 0 }, uHat: { value: 0 }, uTie: { value: 0 }, uHair: { value: new THREE.Color() } }, boySkin = mesh.material;
   // Bright colours can shine by themselves (lava, robot lights).
-  mesh.material.onBeforeCompile = s => { s.uniforms.uGlow = glow; s.fragmentShader = "uniform float uGlow;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * uGlow * smoothstep(0.25, 0.7, max(vColor.r, vColor.b) - min(vColor.r, vColor.b));"); };
+  boySkin.onBeforeCompile = s => {
+    Object.assign(s.uniforms, shared);
+    s.vertexShader = "attribute vec3 rest; attribute vec2 edges; varying vec3 vRest; varying vec2 vEdges;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vRest = rest; vEdges = edges;");
+    s.fragmentShader = "uniform float uGlow, uSpecial; uniform int uSuit; varying vec3 vRest; varying vec2 vEdges;\n" + SUIT_CODE + "\n" + s.fragmentShader
+      .replace("#include <color_fragment>", "diffuseColor.rgb = mix(vColor.rgb, suitAt(vRest, 1. - edge(0., vEdges.y), uSuit), (1. - uSpecial) * edge(0., vEdges.x));")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * uGlow * smoothstep(0.25, 0.7, max(vColor.r, vColor.b) - min(vColor.r, vColor.b));");
+  };
   mesh.frustumCulled = false;
   bones.forEach(b => mesh.add(b));
   mesh.bind(new THREE.Skeleton(bones, inverseOf(J)), new THREE.Matrix4());
@@ -341,7 +360,6 @@ export function createSurfer() {
   }
   setBoard(0); spin.add(mesh); group.add(spin);
   const now = POSES.prone();
-  const shared = { uGlow: glow, uSpecial: { value: 0 }, uSuit: { value: 0 }, uTime: { value: 0 }, uHat: { value: 0 }, uTie: { value: 0 }, uHair: { value: new THREE.Color() } }, boySkin = mesh.material;
   let parts = null, girlBody = null; // the girl's eyes, lashes, brows and hair
   const restOf = J => BONES.map(([a, b]) => J[b].clone().sub(J[a]).normalize());
   let restDir = restOf(J);
@@ -414,11 +432,11 @@ export function createSurfer() {
     const special = AVATARS[w.avatar || 0];
     const { region } = mesh.geometry.userData, p = mesh.geometry.attributes.position, c = mesh.geometry.attributes.color, hair = hex(HAIR[w.hair]);
     for (let i = 0; i < region.length; i++) {
-      const r = region[i], v = special ? (r === 6 ? COLORS[6] : special.color(p.getX(i), p.getY(i), p.getZ(i), r)) : r === 0 ? hex(SKIN) : r !== 1 && r !== 2 && r !== 3 ? COLORS[r] : r === 3 ? hair : r === 1 || r === 2 ? SUITS[w.suit](p.getX(i), p.getY(i), p.getZ(i), r === 2) : null;
+      const r = region[i], v = special ? (r === 6 ? COLORS[6] : special.color(p.getX(i), p.getY(i), p.getZ(i), r)) : r === 0 ? hex(SKIN) : r !== 1 && r !== 2 && r !== 3 ? COLORS[r] : r === 3 ? hair : null;
       if (v) c.setXYZ(i, v.r, v.g, v.b);
     }
     c.needsUpdate = true;
-    if (body) { shared.uSpecial.value = special ? 1 : 0; shared.uSuit.value = w.suit; }
+    shared.uSpecial.value = special ? 1 : 0; shared.uSuit.value = w.suit;
     dressGirl(body, w.avatar === 4 ? "#ff8a1e" : w.avatar === 5 ? "#fff3c4" : HAIR[w.hair], special, w.hat);
     mesh.material.metalness = special ? special.metal : 0; mesh.material.roughness = special ? special.rough : 0.42; glow.value = special ? special.glow : 0;
     for (const old of [extras, back]) if (old) { old.removeFromParent(); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }

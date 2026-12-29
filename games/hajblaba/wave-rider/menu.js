@@ -1,7 +1,7 @@
 // The menu: dress your surfer, choose a board, see your skills and goals. Inspired by the Ski game's menu.
 import * as THREE from "./vendor/three.module.min.js";
-import { boardImage, PERSONAL, paintedInitials } from "./boards.js?v=9";
-import { createSurfer, buildHat, buildShades } from "./surfer.js?v=9";
+import { boardImage, PERSONAL, paintedInitials } from "./boards.js?v=10";
+import { createSurfer, buildHat, buildShades } from "./surfer.js?v=10";
 const $ = id => document.getElementById(id);
 const NAMES = { body: "Surfer", board: "Boards", suit: "Wetsuit", hat: "Hats", shades: "Shades", hair: "Hair", pose: "Pose", avatar: "Avatar" };
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };

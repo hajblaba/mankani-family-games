@@ -1,11 +1,11 @@
 // Shows the game: camera, waves, surfer, spray, sound, on-screen text and arrow keys.
 import * as THREE from "./vendor/three.module.min.js";
-import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=9";
-import { drawMenu } from "./menu.js?v=9";
-import { boardImage, setInitials } from "./boards.js?v=9";
-import { createFriends } from "./friends.js?v=9";
-import { createObstacles } from "./obstacles.js?v=9";
-import { createSurfer } from "./surfer.js?v=9";
+import { createOcean, uniforms, surface, waveAt, MAX_WAVES, SUN, SKIES } from "./ocean.js?v=10";
+import { drawMenu } from "./menu.js?v=10";
+import { boardImage, setInitials } from "./boards.js?v=10";
+import { createFriends } from "./friends.js?v=10";
+import { createObstacles } from "./obstacles.js?v=10";
+import { createSurfer } from "./surfer.js?v=10";
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = x => Math.max(0, Math.min(1, x)), smoothstep = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };

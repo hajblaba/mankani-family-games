@@ -19,6 +19,8 @@ const BOARDS = [
   board("Flame", 800, 4, 4, 3), board("Tiger shark", 1000, 4, 4, 4), board("Galaxy", 1800, 5, 5, 4), board("Gold", 3000, 5, 5, 5),
   // These carry the player's initials. Everyone owns the first one.
   board("My board", 0, 1, 1, 1), board("My stripes", 350, 3, 2, 3), board("My night board", 900, 4, 4, 4), board("My champion", 2200, 5, 5, 4),
+  board("Watermelon", 200, 2, 2, 2), board("Rainbow", 250, 2, 3, 2), board("Dolphin", 450, 3, 3, 3), board("Cherry blossom", 550, 3, 3, 4),
+  board("Octopus", 700, 4, 3, 4), board("Lightning", 1400, 5, 5, 3), board("Northern lights", 1600, 4, 5, 5), board("Dragon", 2600, 5, 4, 5),
 ];
 // Everything you can wear. style: each point gives 1% extra coins.
 const MY_BOARD = 12;
@@ -41,7 +43,8 @@ const item = (name, price, style) => ({ name, price, style });
 const GEAR = {
   body: [item("Boy", 0, 0), item("Ponytail girl", 0, 0), item("Long hair girl", 0, 0), item("Braid girl", 0, 0)],
   board: BOARDS,
-  suit: [item("Classic black", 0, 0), item("Deep blue", 100, 2), item("Lifeguard", 200, 3), item("Sunset fade", 350, 4), item("Zebra", 550, 5), item("Reef camo", 700, 5), item("Neon", 1000, 7), item("Gold rush", 2000, 9)],
+  suit: [item("Classic black", 0, 0), item("Deep blue", 100, 2), item("Lifeguard", 200, 3), item("Sunset fade", 350, 4), item("Zebra", 550, 5), item("Reef camo", 700, 5), item("Neon", 1000, 7), item("Gold rush", 2000, 9),
+    item("Flamingo", 150, 2), item("Racing stripes", 250, 3), item("Ocean waves", 300, 3), item("Tropical flowers", 450, 4), item("Leopard", 600, 5), item("Rainbow", 800, 6), item("Galaxy", 1200, 7), item("Dragon scales", 1600, 8)],
   hat: [item("No hat", 0, 0), item("Surf cap", 80, 1), item("Bucket hat", 180, 2), item("Straw hat", 300, 3), item("Shark fin", 600, 5), item("Crown", 1800, 8)],
   shades: [item("No shades", 0, 0), item("Black", 60, 1), item("Red mirror", 150, 2), item("Ice blue", 250, 2), item("Neon green", 350, 3), item("Gold", 900, 5)],
   hair: [item("Dark brown", 0, 0), item("Sun-bleached", 60, 1), item("Jet black", 60, 1), item("Copper", 120, 1), item("Ocean blue", 260, 2), item("Hot pink", 260, 2)],
